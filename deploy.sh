@@ -9,7 +9,23 @@ set -e
 #   3) Apopos App / Kasir Spesial (kasirspesial.web.id)
 #   4) HeidiWeb Database Manager (heidiweb.codecipta.web.id)
 #   5) Deploy Semua (All 4 Services)
+#
+# Container Engine: Auto-detects Podman or Docker
 # ==========================================================
+
+# ----------------- Container Engine Detection -----------------
+if [ -n "$CONTAINER_ENGINE" ]; then
+    ENGINE="$CONTAINER_ENGINE"
+elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    ENGINE="docker"
+elif command -v podman >/dev/null 2>&1; then
+    ENGINE="podman"
+elif command -v docker >/dev/null 2>&1; then
+    ENGINE="docker"
+else
+    echo "❌ Error: Docker maupun Podman tidak ditemukan di PATH."
+    exit 1
+fi
 
 deploy_sistemtravel() {
     local CONTAINER_NAME="sistemtravel"
@@ -17,19 +33,19 @@ deploy_sistemtravel() {
 
     echo ""
     echo "=========================================="
-    echo "🚀 Deploying: $CONTAINER_NAME"
+    echo "🚀 Deploying: $CONTAINER_NAME (via $ENGINE)"
     echo "=========================================="
 
     echo "⬇️  Pulling image: $IMAGE_NAME..."
-    docker pull "$IMAGE_NAME"
+    "$ENGINE" pull "$IMAGE_NAME"
 
-    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+    if [ "$("$ENGINE" ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
         echo "🛑 Removing old container: $CONTAINER_NAME..."
-        docker rm -f "$CONTAINER_NAME"
+        "$ENGINE" rm -f "$CONTAINER_NAME"
     fi
 
     echo "▶️  Starting container: $CONTAINER_NAME..."
-    docker run -d \
+    "$ENGINE" run -d \
       --name "$CONTAINER_NAME" \
       --restart unless-stopped \
       --network traefik_default \
@@ -84,7 +100,7 @@ deploy_sistemtravel() {
       "$IMAGE_NAME"
 
     echo "🔗 Connecting $CONTAINER_NAME to backbone-network..."
-    docker network connect backbone-network "$CONTAINER_NAME"
+    "$ENGINE" network connect backbone-network "$CONTAINER_NAME" 2>/dev/null || true
 
     echo "✅ $CONTAINER_NAME deployed!"
 }
@@ -95,19 +111,19 @@ deploy_codecipta_web() {
 
     echo ""
     echo "=========================================="
-    echo "🚀 Deploying: $CONTAINER_NAME"
+    echo "🚀 Deploying: $CONTAINER_NAME (via $ENGINE)"
     echo "=========================================="
 
     echo "⬇️  Pulling image: $IMAGE_NAME..."
-    docker pull "$IMAGE_NAME"
+    "$ENGINE" pull "$IMAGE_NAME"
 
-    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+    if [ "$("$ENGINE" ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
         echo "🛑 Removing old container: $CONTAINER_NAME..."
-        docker rm -f "$CONTAINER_NAME"
+        "$ENGINE" rm -f "$CONTAINER_NAME"
     fi
 
     echo "▶️  Starting container: $CONTAINER_NAME..."
-    docker run -d \
+    "$ENGINE" run -d \
       --name "$CONTAINER_NAME" \
       --restart unless-stopped \
       --network traefik_default \
@@ -134,19 +150,19 @@ deploy_apopos_app() {
 
     echo ""
     echo "=========================================="
-    echo "🚀 Deploying: $CONTAINER_NAME"
+    echo "🚀 Deploying: $CONTAINER_NAME (via $ENGINE)"
     echo "=========================================="
 
     echo "⬇️  Pulling image: $IMAGE_NAME..."
-    docker pull "$IMAGE_NAME"
+    "$ENGINE" pull "$IMAGE_NAME"
 
-    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+    if [ "$("$ENGINE" ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
         echo "🛑 Removing old container: $CONTAINER_NAME..."
-        docker rm -f "$CONTAINER_NAME"
+        "$ENGINE" rm -f "$CONTAINER_NAME"
     fi
 
     echo "▶️  Starting container: $CONTAINER_NAME..."
-    docker run -d \
+    "$ENGINE" run -d \
       --name "$CONTAINER_NAME" \
       --network traefik_default \
       --network backbone-network \
@@ -179,19 +195,19 @@ deploy_heidiweb() {
 
     echo ""
     echo "=========================================="
-    echo "🚀 Deploying: $CONTAINER_NAME"
+    echo "🚀 Deploying: $CONTAINER_NAME (via $ENGINE)"
     echo "=========================================="
 
     echo "⬇️  Pulling image: $IMAGE_NAME..."
-    docker pull "$IMAGE_NAME"
+    "$ENGINE" pull "$IMAGE_NAME"
 
-    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+    if [ "$("$ENGINE" ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
         echo "🛑 Removing old container: $CONTAINER_NAME..."
-        docker rm -f "$CONTAINER_NAME"
+        "$ENGINE" rm -f "$CONTAINER_NAME"
     fi
 
     echo "▶️  Starting container: $CONTAINER_NAME..."
-    docker run -d \
+    "$ENGINE" run -d \
       --name "$CONTAINER_NAME" \
       --restart unless-stopped \
       --network traefik_default \
@@ -219,9 +235,9 @@ deploy_heidiweb() {
       "$IMAGE_NAME"
 
     # Hubungkan ke backbone-network jika ada agar bisa mengakses DB internal (misal: mariadb, postgres)
-    if docker network inspect backbone-network >/dev/null 2>&1; then
+    if "$ENGINE" network inspect backbone-network >/dev/null 2>&1; then
         echo "🔗 Connecting $CONTAINER_NAME to backbone-network..."
-        docker network connect backbone-network "$CONTAINER_NAME" 2>/dev/null || true
+        "$ENGINE" network connect backbone-network "$CONTAINER_NAME" 2>/dev/null || true
     fi
 
     echo "✅ $CONTAINER_NAME deployed!"
@@ -234,6 +250,8 @@ if [ -z "$CHOICE" ]; then
     echo "=========================================="
     echo "         CODE CIPTA DEPLOYMENT MENU        "
     echo "=========================================="
+    echo "🔧 Engine: $ENGINE"
+    echo "------------------------------------------"
     echo "Pilih service yang ingin dideploy:"
     echo "  1) Sistem Travel (demo.sistemtravelmurah.web.id)"
     echo "  2) Code Cipta Web (codecipta.web.id)"
@@ -277,10 +295,10 @@ esac
 # Cleanup dangling images
 echo ""
 echo "🧹 Cleaning up dangling/old images..."
-docker image prune -f
+"$ENGINE" image prune -f
 
 echo ""
 echo "=========================================="
-echo "🎉 Status Container Terkini:"
+echo "🎉 Status Container Terkini ($ENGINE):"
 echo "=========================================="
-docker ps --filter "name=sistemtravel" --filter "name=codecipta-web" --filter "name=apopos-app" --filter "name=heidiweb"
+"$ENGINE" ps --filter "name=sistemtravel" --filter "name=codecipta-web" --filter "name=apopos-app" --filter "name=heidiweb"
