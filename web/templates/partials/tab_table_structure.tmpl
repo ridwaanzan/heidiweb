@@ -1,0 +1,441 @@
+{{ define "tab_table_structure.tmpl" }}
+<div class="p-4 space-y-4" data-subtab-container>
+  {{ if .FlashError }}
+  <div class="p-3 rounded-lg bg-rose-950/80 border border-rose-700 text-rose-200 text-xs">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="p-3 rounded-lg bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  {{ if .IsNewTable }}
+  <!-- CREATE NEW TABLE VISUAL DESIGNER -->
+  <form id="create-table-designer-form"
+    hx-post="/workspace/{{ .Session.ID }}/table/create"
+    hx-target="#workspace-tab-content"
+    class="space-y-4 bg-slate-900 border border-slate-800 rounded-xl p-4">
+    <input type="hidden" name="database" value="{{ .ActiveDB }}">
+    <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div>
+        <h2 class="text-sm font-semibold text-emerald-400">🔧 Visual Table Creator ({{ dbLabel .Session.DBType }})</h2>
+        <p class="text-xs text-slate-400">Define columns, primary keys, and default values, then preview or execute the generated <code class="text-slate-200">CREATE TABLE</code> DDL.</p>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button type="button" onclick="HeidiWorkspace.previewCreateTableDDL('{{ .Session.ID }}')"
+          class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs">
+          👁 Preview CREATE SQL
+        </button>
+        <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+          class="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold">
+          ✔ Save & Create Table
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Table Name *</label>
+        <input type="text" name="table_name" value="{{ .Structure.TableName }}" required
+          class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-emerald-300">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Storage Engine</label>
+        <input type="text" name="engine" value="{{ .Structure.Engine }}"
+          class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-200">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Comment</label>
+        <input type="text" name="comment" placeholder="Optional table description"
+          class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-200">
+      </div>
+    </div>
+
+    <!-- Columns Designer Grid -->
+    <div class="border border-slate-800 rounded-lg overflow-hidden">
+      <div class="px-3 py-2 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-300">Columns Definition</span>
+        <button type="button" onclick="HeidiWorkspace.addDesignerColumnRow()"
+          class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs">
+          + Add Column Row
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-950 border-b border-slate-800 text-[11px] text-slate-400">
+              <th class="px-2 py-1.5 w-10">#</th>
+              <th class="px-2 py-1.5">Column Name</th>
+              <th class="px-2 py-1.5">Data Type</th>
+              <th class="px-2 py-1.5 w-24">Length</th>
+              <th class="px-2 py-1.5 text-center w-20">Allow NULL</th>
+              <th class="px-2 py-1.5 text-center w-20">Primary Key</th>
+              <th class="px-2 py-1.5 text-center w-24">Auto Inc</th>
+              <th class="px-2 py-1.5">Default Expression</th>
+              <th class="px-2 py-1.5 w-10"></th>
+            </tr>
+          </thead>
+          <tbody id="designer-columns-tbody">
+            {{ range $i, $col := .Structure.Columns }}
+            <tr class="border-b border-slate-800 hover:bg-slate-800/40">
+              <td class="px-2 py-1.5 text-xs text-slate-400 font-mono">{{ $col.OrdinalPosition }}</td>
+              <td class="px-2 py-1.5">
+                <input type="text" name="col_name[]" value="{{ $col.Name }}"
+                  class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100">
+              </td>
+              <td class="px-2 py-1.5">
+                <select name="col_type[]" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100">
+                  <option value="INTEGER" {{ if eq $col.DataType "INTEGER" }}selected{{ end }}>INTEGER</option>
+                  <option value="BIGINT" {{ if eq $col.DataType "BIGINT" }}selected{{ end }}>BIGINT</option>
+                  <option value="VARCHAR" {{ if eq $col.DataType "VARCHAR" }}selected{{ end }}>VARCHAR</option>
+                  <option value="TEXT" {{ if eq $col.DataType "TEXT" }}selected{{ end }}>TEXT</option>
+                  <option value="REAL" {{ if eq $col.DataType "REAL" }}selected{{ end }}>REAL / DECIMAL</option>
+                  <option value="BOOLEAN" {{ if eq $col.DataType "BOOLEAN" }}selected{{ end }}>BOOLEAN</option>
+                  <option value="DATETIME" {{ if eq $col.DataType "DATETIME" }}selected{{ end }}>DATETIME / TIMESTAMP</option>
+                  <option value="JSON" {{ if eq $col.DataType "JSON" }}selected{{ end }}>JSON</option>
+                </select>
+              </td>
+              <td class="px-2 py-1.5">
+                <input type="text" name="col_length[]" value="{{ $col.Length }}" placeholder="255"
+                  class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100">
+              </td>
+              <td class="px-2 py-1.5 text-center">
+                <input type="hidden" name="col_nullable[]" value="{{ if $col.Nullable }}true{{ else }}false{{ end }}">
+                <input type="checkbox" {{ if $col.Nullable }}checked{{ end }}
+                  onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'" class="rounded border-slate-600">
+              </td>
+              <td class="px-2 py-1.5 text-center">
+                <input type="hidden" name="col_pk[]" value="{{ if $col.IsPrimaryKey }}true{{ else }}false{{ end }}">
+                <input type="checkbox" {{ if $col.IsPrimaryKey }}checked{{ end }}
+                  onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'" class="rounded border-slate-600">
+              </td>
+              <td class="px-2 py-1.5 text-center">
+                <input type="hidden" name="col_autoinc[]" value="{{ if $col.IsAutoIncrement }}true{{ else }}false{{ end }}">
+                <input type="checkbox" {{ if $col.IsAutoIncrement }}checked{{ end }}
+                  onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'" class="rounded border-slate-600">
+              </td>
+              <td class="px-2 py-1.5">
+                <input type="text" name="col_default[]" value="{{ $col.DefaultValue }}" placeholder="NULL"
+                  class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100">
+              </td>
+              <td class="px-2 py-1.5 text-center">
+                <button type="button" onclick="this.closest('tr').remove()" class="text-rose-400 hover:text-rose-300 text-xs px-1.5">✕</button>
+              </td>
+            </tr>
+            {{ end }}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Live CREATE TABLE DDL Preview Box -->
+    <div>
+      <label class="block text-xs font-semibold text-slate-400 mb-1">Generated CREATE TABLE Preview</label>
+      <pre id="create-table-ddl-preview" class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-300 overflow-x-auto">-- Click "Preview CREATE SQL" above to inspect the generated dialect DDL</pre>
+    </div>
+  </form>
+
+  {{ else if .Structure }}
+  <!-- EXISTING TABLE STRUCTURE INSPECTOR & VISUAL ALTER DESIGNER -->
+  <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+    <div class="flex items-center space-x-3">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Table Structure</div>
+        <div class="text-sm font-mono font-bold text-emerald-400">{{ .Structure.TableName }}</div>
+      </div>
+      <span class="text-slate-700">|</span>
+      <div class="text-xs text-slate-300">
+        Rows: <span class="font-mono font-semibold text-amber-300">{{ .Structure.RowCount }}</span>
+      </div>
+      <div class="text-xs text-slate-300">
+        Engine: <span class="font-mono text-slate-200">{{ .Structure.Engine }}</span>
+      </div>
+      <div class="text-xs text-slate-300">
+        Primary Key:
+        {{ if gt (len .Structure.PrimaryKeys) 0 }}
+        <span class="font-mono text-emerald-300">{{ range $i, $pk := .Structure.PrimaryKeys }}{{ if $i }}, {{ end }}{{ $pk }}{{ end }}</span>
+        {{ else }}
+        <span class="text-rose-400 italic">None</span>
+        {{ end }}
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-2">
+      <button type="button"
+        onclick="HeidiWorkspace.openObject('{{ .Session.ID }}', '{{ .ActiveDB }}', '{{ .ActiveSchema }}', '{{ .Structure.TableName }}', false, 'data')"
+        class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+        📊 Browse Data Grid →
+      </button>
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/export/modal?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Structure.TableName }}"
+        hx-target="#global-modal-container"
+        class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">
+        ⇅ Export / Import
+      </button>
+    </div>
+  </div>
+
+  <!-- Sub-Tabs: Columns | Indexes | Foreign Keys | Alter Designer | CREATE Code (DDL) -->
+  <div class="flex border-b border-slate-800 space-x-1 text-xs">
+    <button type="button" data-subtab-btn="tbl" onclick="HeidiUI.switchSubTab('tbl', 'columns', this)"
+      class="px-4 py-2 font-medium border-b-2 border-emerald-500 text-emerald-400 bg-slate-800/80 rounded-t">
+      Columns ({{ len .Structure.Columns }})
+    </button>
+    <button type="button" data-subtab-btn="tbl" onclick="HeidiUI.switchSubTab('tbl', 'indexes', this)"
+      class="px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+      Indexes ({{ len .Structure.Indexes }})
+    </button>
+    <button type="button" data-subtab-btn="tbl" onclick="HeidiUI.switchSubTab('tbl', 'fks', this)"
+      class="px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+      Foreign Keys ({{ len .Structure.ForeignKeys }})
+    </button>
+    <button type="button" data-subtab-btn="tbl" onclick="HeidiUI.switchSubTab('tbl', 'alter', this)"
+      class="px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+      🔧 Alter Table Designer
+    </button>
+    <button type="button" data-subtab-btn="tbl" onclick="HeidiUI.switchSubTab('tbl', 'ddl', this)"
+      class="px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+      CREATE Code (DDL)
+    </button>
+  </div>
+
+  <!-- SUB-TAB 1: Columns Table -->
+  <div data-subtab-panel="tbl" data-subtab-id="columns" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th class="w-10">#</th>
+            <th>Column Name</th>
+            <th>Data Type</th>
+            <th class="text-center">Key</th>
+            <th class="text-center">Allow NULL</th>
+            <th>Default Value</th>
+            <th>Extra / Auto Increment</th>
+            <th>Comment</th>
+            {{ if not .Session.IsReadOnly }}
+            <th class="text-right">Action</th>
+            {{ end }}
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .Structure.Columns }}
+          <tr>
+            <td class="text-slate-500">{{ .OrdinalPosition }}</td>
+            <td class="font-semibold {{ if .IsPrimaryKey }}text-amber-300{{ else }}text-slate-100{{ end }}">
+              {{ if .IsPrimaryKey }}🔑 {{ end }}{{ .Name }}
+            </td>
+            <td class="text-sky-300">{{ .ColumnType }}</td>
+            <td class="text-center">
+              {{ if .IsPrimaryKey }}
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px]">PRI</span>
+              {{ else if .IsUnique }}
+              <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px]">UNI</span>
+              {{ else }}
+              <span class="text-slate-600">—</span>
+              {{ end }}
+            </td>
+            <td class="text-center">
+              {{ if .Nullable }}
+              <span class="text-emerald-400">YES</span>
+              {{ else }}
+              <span class="text-rose-400 font-semibold">NO</span>
+              {{ end }}
+            </td>
+            <td class="text-slate-300">{{ if .HasDefault }}{{ .DefaultValue }}{{ else }}<span class="text-slate-600 italic">NULL</span>{{ end }}</td>
+            <td class="text-purple-300">{{ .Extra }}</td>
+            <td class="text-slate-400">{{ .Comment }}</td>
+            {{ if not $.Session.IsReadOnly }}
+            <td class="text-right">
+              {{ if not .IsPrimaryKey }}
+              <button type="button"
+                hx-post="/workspace/{{ $.Session.ID }}/table/alter"
+                hx-vals='{"database":"{{ $.ActiveDB }}","schema":"{{ $.ActiveSchema }}","table_name":"{{ $.Structure.TableName }}","alter_action":"drop_column","col_name":"{{ .Name }}"}'
+                hx-confirm="Drop column '{{ .Name }}' from '{{ $.Structure.TableName }}'?"
+                hx-target="#workspace-tab-content"
+                class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[10px]">
+                Drop Col
+              </button>
+              {{ end }}
+            </td>
+            {{ end }}
+          </tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SUB-TAB 2: Indexes -->
+  <div data-subtab-panel="tbl" data-subtab-id="indexes" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <table class="heidi-grid-table">
+      <thead>
+        <tr>
+          <th>Index Name</th>
+          <th>Columns</th>
+          <th>Type</th>
+          <th class="text-center">Unique</th>
+          {{ if not .Session.IsReadOnly }}
+          <th class="text-right">Action</th>
+          {{ end }}
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Structure.Indexes }}
+        <tr>
+          <td class="font-semibold {{ if .IsPrimary }}text-amber-300{{ else }}text-slate-100{{ end }}">{{ .Name }}</td>
+          <td class="text-emerald-300">{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}</td>
+          <td class="text-slate-400">{{ .IndexType }}</td>
+          <td class="text-center">{{ if .IsUnique }}<span class="text-emerald-400">UNIQUE</span>{{ else }}<span class="text-slate-500">INDEX</span>{{ end }}</td>
+          {{ if not $.Session.IsReadOnly }}
+          <td class="text-right">
+            {{ if not .IsPrimary }}
+            <button type="button"
+              hx-post="/workspace/{{ $.Session.ID }}/table/alter"
+              hx-vals='{"database":"{{ $.ActiveDB }}","schema":"{{ $.ActiveSchema }}","table_name":"{{ $.Structure.TableName }}","alter_action":"drop_index","idx_name":"{{ .Name }}"}'
+              hx-confirm="Drop index '{{ .Name }}'?"
+              hx-target="#workspace-tab-content"
+              class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[10px]">
+              Drop Index
+            </button>
+            {{ end }}
+          </td>
+          {{ end }}
+        </tr>
+        {{ else }}
+        <tr><td colspan="5" class="text-center py-6 text-slate-500">No indexes defined</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SUB-TAB 3: Foreign Keys -->
+  <div data-subtab-panel="tbl" data-subtab-id="fks" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <table class="heidi-grid-table">
+      <thead>
+        <tr>
+          <th>Constraint Name</th>
+          <th>Source Column(s)</th>
+          <th>Referenced Table</th>
+          <th>Referenced Column(s)</th>
+          <th>ON UPDATE</th>
+          <th>ON DELETE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Structure.ForeignKeys }}
+        <tr>
+          <td class="text-sky-300 font-semibold">{{ .Name }}</td>
+          <td class="text-slate-200">{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}</td>
+          <td class="text-emerald-300">{{ .ReferencedTable }}</td>
+          <td class="text-slate-200">{{ range $i, $c := .ReferencedCols }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}</td>
+          <td class="text-amber-300">{{ .OnUpdate }}</td>
+          <td class="text-rose-300">{{ .OnDelete }}</td>
+        </tr>
+        {{ else }}
+        <tr><td colspan="6" class="text-center py-6 text-slate-500">No foreign key constraints on this table</td></tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SUB-TAB 4: Visual Alter Table Designer -->
+  <div data-subtab-panel="tbl" data-subtab-id="alter" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Add Column Card -->
+    <form hx-post="/workspace/{{ .Session.ID }}/table/alter" hx-target="#workspace-tab-content"
+      class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+      <input type="hidden" name="table_name" value="{{ .Structure.TableName }}">
+      <input type="hidden" name="alter_action" value="add_column">
+
+      <h3 class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">+ Add New Column</h3>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Column Name *</label>
+          <input type="text" name="col_name" required placeholder="new_column"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Data Type *</label>
+          <select name="col_type" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+            <option value="VARCHAR">VARCHAR</option>
+            <option value="TEXT">TEXT</option>
+            <option value="INTEGER">INTEGER</option>
+            <option value="BIGINT">BIGINT</option>
+            <option value="REAL">REAL / DECIMAL</option>
+            <option value="BOOLEAN">BOOLEAN</option>
+            <option value="DATETIME">DATETIME / TIMESTAMP</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Length (Optional)</label>
+          <input type="text" name="col_length" placeholder="255"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Default Value</label>
+          <input type="text" name="col_default" placeholder="NULL"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        <label class="flex items-center space-x-2 text-xs text-slate-300">
+          <input type="checkbox" name="col_nullable" checked class="rounded border-slate-600">
+          <span>Allow NULL</span>
+        </label>
+        <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+          class="px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold">
+          Execute ADD COLUMN
+        </button>
+      </div>
+    </form>
+
+    <!-- Add Index Card -->
+    <form hx-post="/workspace/{{ .Session.ID }}/table/alter" hx-target="#workspace-tab-content"
+      class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+      <input type="hidden" name="table_name" value="{{ .Structure.TableName }}">
+      <input type="hidden" name="alter_action" value="add_index">
+
+      <h3 class="text-xs font-semibold text-sky-400 uppercase tracking-wider">+ Create New Index</h3>
+      <div class="grid grid-cols-1 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Index Name *</label>
+          <input type="text" name="idx_name" required placeholder="idx_{{ .Structure.TableName }}_col"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Column Name(s) (Comma-separated) *</label>
+          <input type="text" name="idx_columns" required placeholder="email, created_at"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        <label class="flex items-center space-x-2 text-xs text-slate-300">
+          <input type="checkbox" name="idx_unique" class="rounded border-slate-600">
+          <span>UNIQUE Index</span>
+        </label>
+        <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+          class="px-3.5 py-1.5 rounded bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold">
+          Execute CREATE INDEX
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- SUB-TAB 5: CREATE Code (DDL) -->
+  <div data-subtab-panel="tbl" data-subtab-id="ddl" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-semibold text-slate-300">DDL Statement (<code class="text-emerald-400">{{ .Structure.TableName }}</code>)</span>
+      <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('table-ddl-code').textContent)"
+        class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">
+        📋 Copy DDL
+      </button>
+    </div>
+    <pre id="table-ddl-code" class="bg-slate-950 border border-slate-800 rounded-lg p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">{{ .Structure.DDL }}</pre>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

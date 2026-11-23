@@ -1,0 +1,46 @@
+{{ define "modal_cell_editor.tmpl" }}
+<div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[94vh] sm:max-h-[90vh] mobile-bottom-sheet">
+    <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h3 class="text-xs sm:text-sm font-semibold text-slate-100">Cell Value Editor — <span class="text-emerald-400 font-mono">{{ .Table }}.{{ .Column }}</span></h3>
+        <p class="text-[10px] sm:text-[11px] text-slate-400 font-mono truncate max-w-[260px] sm:max-w-none">PK: {{ .PKJSON }}</p>
+      </div>
+      <button type="button" onclick="document.getElementById('global-modal-container').innerHTML=''" class="text-slate-400 hover:text-white text-sm px-2">✕</button>
+    </div>
+
+    <form hx-post="/workspace/{{ .Session.ID }}/table/data/update" hx-target="#toast-container"
+      onsubmit="setTimeout(function(){ document.getElementById('global-modal-container').innerHTML=''; }, 150)"
+      class="p-4 space-y-3 overflow-y-auto">
+      <input type="hidden" name="database" value="{{ .Database }}">
+      <input type="hidden" name="schema" value="{{ .Schema }}">
+      <input type="hidden" name="table" value="{{ .Table }}">
+      <input type="hidden" name="column" value="{{ .Column }}">
+      <input type="hidden" name="pk_json" value="{{ .PKJSON }}">
+
+      <div>
+        <textarea name="value" rows="10"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">{{ .Value }}</textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" name="is_null" value="true" {{ if .IsNull }}checked{{ end }} class="rounded border-slate-600">
+          <span>Set column value to <code class="text-amber-300">NULL</code></span>
+        </label>
+
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="document.getElementById('global-modal-container').innerHTML=''"
+            class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">
+            Cancel
+          </button>
+          <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+            class="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold">
+            Apply Change
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}

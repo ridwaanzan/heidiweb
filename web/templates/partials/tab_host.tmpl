@@ -1,0 +1,130 @@
+{{ define "tab_host.tmpl" }}
+<div class="p-4 space-y-5" data-subtab-container>
+  {{ if .FlashError }}
+  <div class="p-3 rounded-lg bg-rose-950/80 border border-rose-700 text-rose-200 text-xs">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="p-3 rounded-lg bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  {{ if .ServerInfo }}
+  <!-- Top Metric Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+      <div class="text-[11px] uppercase tracking-wider text-slate-400">Database Product</div>
+      <div class="text-sm font-semibold text-emerald-400 mt-1 truncate">{{ .ServerInfo.Product }}</div>
+      <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate" title="{{ .ServerInfo.Version }}">{{ .ServerInfo.Version }}</div>
+    </div>
+
+    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+      <div class="text-[11px] uppercase tracking-wider text-slate-400">Endpoint / File</div>
+      <div class="text-sm font-mono font-semibold text-slate-100 mt-1 truncate">{{ .ServerInfo.HostInfo }}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Uptime: <span class="font-mono text-slate-200">{{ .ServerInfo.Uptime }}</span></div>
+    </div>
+
+    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+      <div class="text-[11px] uppercase tracking-wider text-slate-400">Authenticated User</div>
+      <div class="text-sm font-mono font-semibold text-sky-300 mt-1 truncate">{{ .ServerInfo.CurrentUser }}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Active DB: <span class="font-mono text-slate-200">{{ .ServerInfo.CurrentDB }}</span></div>
+    </div>
+
+    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+      <div class="text-[11px] uppercase tracking-wider text-slate-400">Active Sessions</div>
+      <div class="text-xl font-mono font-bold text-amber-300 mt-1">{{ .ServerInfo.ActiveSessions }}</div>
+      <div class="text-[11px] text-slate-400 mt-0.5">Live server connections</div>
+    </div>
+  </div>
+
+  <!-- Sub-Tabs: Process List vs Server Variables -->
+  <div class="flex border-b border-slate-800 space-x-2 text-xs">
+    <button type="button" data-subtab-btn="host" onclick="HeidiUI.switchSubTab('host', 'processes', this)"
+      class="px-4 py-2 font-medium border-b-2 border-emerald-500 text-emerald-400 bg-slate-800/80 rounded-t">
+      ⚡ Process List ({{ len .ServerInfo.Processes }})
+    </button>
+    <button type="button" data-subtab-btn="host" onclick="HeidiUI.switchSubTab('host', 'variables', this)"
+      class="px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+      ⚙ Server Variables & PRAGMAs ({{ len .ServerInfo.Variables }})
+    </button>
+  </div>
+
+  <!-- Process List Panel -->
+  <div data-subtab-panel="host" data-subtab-id="processes" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th>PID / ID</th>
+            <th>User</th>
+            <th>Client Host</th>
+            <th>Database</th>
+            <th>Command</th>
+            <th>Time</th>
+            <th>State</th>
+            <th>Query / Info</th>
+            <th class="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .ServerInfo.Processes }}
+          <tr>
+            <td class="text-emerald-300">{{ .ID }}</td>
+            <td>{{ .User }}</td>
+            <td>{{ .Host }}</td>
+            <td>{{ .Database }}</td>
+            <td>{{ .Command }}</td>
+            <td>{{ .Time }}</td>
+            <td>{{ .State }}</td>
+            <td class="max-w-md truncate" title="{{ .Info }}">{{ .Info }}</td>
+            <td class="text-right">
+              {{ if and (ne $.Session.DBType "sqlite") (not $.Session.IsReadOnly) }}
+              <button type="button"
+                hx-post="/workspace/{{ $.Session.ID }}/host/kill"
+                hx-vals='{"pid": "{{ .ID }}"}'
+                hx-confirm="Terminate server process {{ .ID }}?"
+                hx-target="#workspace-tab-content"
+                class="px-2 py-0.5 rounded bg-rose-950/80 hover:bg-rose-800 text-rose-300 border border-rose-700/60 text-[10px]">
+                Kill
+              </button>
+              {{ else }}
+              <span class="text-slate-600 text-[10px]">—</span>
+              {{ end }}
+            </td>
+          </tr>
+          {{ else }}
+          <tr>
+            <td colspan="9" class="text-center py-6 text-slate-500">No active processes reported</td>
+          </tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Server Variables Panel -->
+  <div data-subtab-panel="host" data-subtab-id="variables" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th class="w-1/3">Variable / Setting Name</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .ServerInfo.Variables }}
+          <tr>
+            <td class="text-sky-300 font-semibold">{{ .Key }}</td>
+            <td class="text-slate-200">{{ .Value }}</td>
+          </tr>
+          {{ else }}
+          <tr>
+            <td colspan="2" class="text-center py-6 text-slate-500">No server variables available</td>
+          </tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

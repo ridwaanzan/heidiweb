@@ -1,0 +1,285 @@
+{{ define "tab_database.tmpl" }}
+<div class="p-4 space-y-4">
+  {{ if .FlashError }}
+  <div class="p-3 rounded-lg bg-rose-950/80 border border-rose-700 text-rose-200 text-xs">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="p-3 rounded-lg bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  {{ if .DBBundle }}
+  <!-- Header Summary Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+    <div class="flex items-center space-x-4">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Database / Schema</div>
+        <div class="text-sm font-mono font-bold text-emerald-400">
+          {{ .ActiveDB }}{{ if and .ActiveSchema (ne .ActiveSchema .ActiveDB) }}.{{ .ActiveSchema }}{{ end }}
+        </div>
+      </div>
+
+      <span class="text-slate-700">|</span>
+
+      {{ if .DBBundle.IsMongo }}
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Collections</div>
+        <div class="text-sm font-mono font-semibold text-slate-100">{{ len .DBBundle.Collections }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Total Documents</div>
+        <div class="text-sm font-mono font-semibold text-purple-300">{{ .DBBundle.TotalRows }}</div>
+      </div>
+      {{ else }}
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Tables</div>
+        <div class="text-sm font-mono font-semibold text-slate-100">{{ len .DBBundle.Tables }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Views</div>
+        <div class="text-sm font-mono font-semibold text-sky-300">{{ len .DBBundle.Views }}</div>
+      </div>
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Total Rows</div>
+        <div class="text-sm font-mono font-semibold text-amber-300">{{ .DBBundle.TotalRows }}</div>
+      </div>
+      {{ end }}
+
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Storage Size</div>
+        <div class="text-sm font-mono font-semibold text-slate-200">{{ formatBytes .DBBundle.TotalBytes }}</div>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="flex items-center space-x-2">
+      {{ if .DBBundle.IsMongo }}
+      <form hx-post="/workspace/{{ .Session.ID }}/mongo/collection/create" hx-target="#workspace-tab-content" class="flex items-center space-x-1.5">
+        <input type="hidden" name="database" value="{{ .ActiveDB }}">
+        <input type="text" name="collection" placeholder="new_collection_name" required
+          class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs font-mono text-slate-100">
+        <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+          class="px-3 py-1 rounded bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-medium">
+          + Create Collection
+        </button>
+      </form>
+      {{ else }}
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/table/new?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+        hx-target="#workspace-tab-content"
+        onclick="HeidiWorkspace.setActiveTabButton('structure')"
+        class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+        + Create New Table
+      </button>
+      {{ end }}
+    </div>
+  </div>
+
+  {{ if .DBBundle.IsMongo }}
+  <!-- MongoDB Collections Grid -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <table class="heidi-grid-table">
+      <thead>
+        <tr>
+          <th>Collection Name</th>
+          <th class="text-right">Documents</th>
+          <th class="text-right">Avg Doc Size</th>
+          <th class="text-right">Storage Size</th>
+          <th class="text-right">Index Size</th>
+          <th class="text-center">Indexes</th>
+          <th class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .DBBundle.Collections }}
+        <tr>
+          <td>
+            <button type="button"
+              onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveDB }}', '{{ .Name }}', true, 'data')"
+              class="text-purple-300 hover:text-purple-200 font-semibold hover:underline">
+              📄 {{ .Name }}
+            </button>
+          </td>
+          <td class="text-right text-slate-200">{{ .DocumentCount }}</td>
+          <td class="text-right text-slate-400">{{ formatBytes .AvgObjBytes }}</td>
+          <td class="text-right text-slate-300">{{ formatBytes .StorageBytes }}</td>
+          <td class="text-right text-slate-400">{{ formatBytes .IndexBytes }}</td>
+          <td class="text-center text-sky-300">{{ .IndexCount }}</td>
+          <td class="text-right space-x-1">
+            <button type="button"
+              onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveDB }}', '{{ .Name }}', true, 'data')"
+              class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[11px]">
+              Browse Docs
+            </button>
+            {{ if not $.Session.IsReadOnly }}
+            <button type="button"
+              hx-post="/workspace/{{ $.Session.ID }}/mongo/collection/drop"
+              hx-vals='{"database":"{{ $.ActiveDB }}","collection":"{{ .Name }}"}'
+              hx-confirm="Drop MongoDB collection '{{ .Name }}' permanently?"
+              hx-target="#workspace-tab-content"
+              class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[11px]">
+              Drop
+            </button>
+            {{ end }}
+          </td>
+        </tr>
+        {{ else }}
+        <tr>
+          <td colspan="7" class="text-center py-6 text-slate-500">No collections in this MongoDB database</td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  {{ else }}
+  <!-- Relational Tables Grid -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <div class="px-3.5 py-2 border-b border-slate-800 text-xs font-semibold text-slate-300 flex items-center justify-between">
+      <span>📋 Relational Tables</span>
+      <span class="text-[11px] text-slate-400 font-normal">Click a table name to open its Data Grid, or click Structure to inspect/alter columns.</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th>Table Name</th>
+            <th>Engine / Type</th>
+            <th class="text-right">Rows</th>
+            <th class="text-right">Data Size</th>
+            <th class="text-right">Index Size</th>
+            <th>Collation</th>
+            <th>Comment</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .DBBundle.Tables }}
+          <tr>
+            <td>
+              <button type="button"
+                onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'data')"
+                class="text-emerald-300 hover:text-emerald-200 font-semibold hover:underline">
+                ▦ {{ .Name }}
+              </button>
+            </td>
+            <td class="text-slate-400">{{ .Engine }}</td>
+            <td class="text-right text-slate-100 font-semibold">{{ .RowCount }}</td>
+            <td class="text-right text-slate-300">{{ formatBytes .DataBytes }}</td>
+            <td class="text-right text-slate-400">{{ formatBytes .IndexBytes }}</td>
+            <td class="text-slate-400">{{ .Collation }}</td>
+            <td class="text-slate-400 max-w-xs truncate">{{ .Comment }}</td>
+            <td class="text-right space-x-1">
+              <button type="button"
+                onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'data')"
+                class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px]">
+                Data
+              </button>
+              <button type="button"
+                onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'structure')"
+                class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-[11px]">
+                Structure
+              </button>
+              <button type="button"
+                hx-get="/workspace/{{ $.Session.ID }}/export/modal?db={{ urlQuery $.ActiveDB }}&schema={{ urlQuery $.ActiveSchema }}&table={{ urlQuery .Name }}"
+                hx-target="#global-modal-container"
+                class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">
+                Export
+              </button>
+              {{ if not $.Session.IsReadOnly }}
+              <button type="button"
+                hx-post="/workspace/{{ $.Session.ID }}/table/truncate"
+                hx-vals='{"db":"{{ $.ActiveDB }}","schema":"{{ $.ActiveSchema }}","table":"{{ .Name }}"}'
+                hx-confirm="Truncate (empty) all rows in table '{{ .Name }}'?"
+                hx-target="#workspace-tab-content"
+                class="px-2 py-0.5 rounded bg-amber-950/60 hover:bg-amber-800 text-amber-300 text-[11px]">
+                Empty
+              </button>
+              <button type="button"
+                hx-post="/workspace/{{ $.Session.ID }}/table/drop"
+                hx-vals='{"db":"{{ $.ActiveDB }}","schema":"{{ $.ActiveSchema }}","table":"{{ .Name }}"}'
+                hx-confirm="DROP table '{{ .Name }}' permanently?"
+                hx-target="#workspace-tab-content"
+                class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[11px]">
+                Drop
+              </button>
+              {{ end }}
+            </td>
+          </tr>
+          {{ else }}
+          <tr>
+            <td colspan="8" class="text-center py-6 text-slate-500">No tables in this schema</td>
+          </tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Views & Triggers Summary if present -->
+  {{ if or (gt (len .DBBundle.Views) 0) (gt (len .DBBundle.Triggers) 0) }}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Views -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-3.5 py-2 border-b border-slate-800 text-xs font-semibold text-sky-400">
+        👁 Views ({{ len .DBBundle.Views }})
+      </div>
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th>View Name</th>
+            <th>Definition Preview</th>
+            <th class="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .DBBundle.Views }}
+          <tr>
+            <td class="text-sky-300 font-semibold">{{ .Name }}</td>
+            <td class="text-slate-400 truncate max-w-xs" title="{{ .Definition }}">{{ .Definition }}</td>
+            <td class="text-right">
+              <button type="button"
+                onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'data')"
+                class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px]">
+                Query View
+              </button>
+            </td>
+          </tr>
+          {{ else }}
+          <tr><td colspan="3" class="text-center py-4 text-slate-500">No views</td></tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Triggers -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-3.5 py-2 border-b border-slate-800 text-xs font-semibold text-rose-400">
+        ⚡ Triggers ({{ len .DBBundle.Triggers }})
+      </div>
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            <th>Trigger Name</th>
+            <th>Table</th>
+            <th>Event</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .DBBundle.Triggers }}
+          <tr>
+            <td class="text-rose-300 font-semibold">{{ .Name }}</td>
+            <td class="text-slate-200">{{ .TableName }}</td>
+            <td class="text-amber-300">{{ .Timing }} {{ .Event }}</td>
+          </tr>
+          {{ else }}
+          <tr><td colspan="3" class="text-center py-4 text-slate-500">No triggers</td></tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {{ end }}
+  {{ end }}
+  {{ end }}
+</div>
+{{ end }}

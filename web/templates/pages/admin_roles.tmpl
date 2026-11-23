@@ -1,0 +1,275 @@
+{{ define "admin_roles.tmpl" }}
+{{ template "layout_head" . }}
+
+<div class="h-full flex bg-slate-950 overflow-hidden">
+  {{ template "app_sidebar" . }}
+
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    {{ template "admin_nav" . }}
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
+
+    <!-- Roles Header & Quick Actions -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+      <div>
+        <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center space-x-2">
+          <span>🛡️</span>
+          <span>Daftar Peran (Roles) & Matriks Hak Akses (RBAC)</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Kelola peran sistem, hak istimewa, dan matriks izin per kategori fungsional
+        </p>
+      </div>
+
+      <button type="button"
+              onclick="document.getElementById('modal-add-role').classList.remove('hidden')"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950 flex items-center justify-center space-x-1.5 transition-colors shrink-0">
+        <span>+</span>
+        <span>Buat Peran Baru</span>
+      </button>
+    </div>
+
+    <!-- Roles Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {{ range .Roles }}
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between hover:border-slate-700 transition-colors">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-100 flex items-center space-x-2">
+              <span>{{ .Name }}</span>
+              {{ if .IsSystem }}
+              <span class="px-1.5 py-0.5 text-[9px] rounded font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Sistem</span>
+              {{ else }}
+              <span class="px-1.5 py-0.5 text-[9px] rounded font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Custom</span>
+              {{ end }}
+            </h3>
+            <span class="text-[10px] font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+              slug: {{ .Slug }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            {{ .Description }}
+          </p>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400 text-[11px]">
+            <strong class="text-emerald-400 font-mono">{{ len .Permissions }}</strong> izin aktif
+          </span>
+          <div class="space-x-1.5">
+            <button type="button"
+                    onclick="openEditRolePermsModal('{{ .ID }}', '{{ .Name }}', [{{ range $i, $p := .Permissions }}{{ if $i }},{{ end }}'{{ $p.ID }}'{{ end }}])"
+                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] transition-colors">
+              ⚙️ Kelola Izin
+            </button>
+            {{ if not .IsSystem }}
+            <form action="/admin/roles/{{ .ID }}/delete" method="POST" class="inline-block"
+                  onsubmit="return confirm('Hapus custom role {{ .Name }}?')">
+              <button type="submit"
+                      class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] transition-colors">
+                🗑️
+              </button>
+            </form>
+            {{ end }}
+          </div>
+        </div>
+      </div>
+      {{ end }}
+    </div>
+
+    <!-- RBAC Matrix Grid Table -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm mt-6">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+            <span>📊</span>
+            <span>Matriks Matriks Hak Akses (Permissions Matrix)</span>
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Pemetaan hak akses terhadap setiap peran sistem dan kustom</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-slate-950/80 text-[11px] uppercase font-semibold text-slate-400 border-b border-slate-800 tracking-wider">
+            <tr>
+              <th class="px-4 py-3 min-w-[200px]">Kode Izin (Permission)</th>
+              <th class="px-4 py-3 min-w-[120px]">Kategori</th>
+              <th class="px-4 py-3 min-w-[260px]">Deskripsi</th>
+              {{ range .Roles }}
+              <th class="px-3 py-3 text-center min-w-[110px] font-mono font-medium">
+                {{ .Name }}
+              </th>
+              {{ end }}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80">
+            {{ range $perm := .Permissions }}
+            <tr class="hover:bg-slate-800/30 transition-colors">
+              <td class="px-4 py-2.5 font-mono text-[11px] text-slate-200">
+                {{ $perm.Code }}
+              </td>
+              <td class="px-4 py-2.5 whitespace-nowrap">
+                <span class="px-2 py-0.5 text-[10px] rounded-md font-mono bg-slate-800 text-slate-300 border border-slate-700">
+                  {{ $perm.Category }}
+                </span>
+              </td>
+              <td class="px-4 py-2.5 text-slate-400 text-[11px]">
+                {{ $perm.Description }}
+              </td>
+
+              <!-- Matrix Checks for each Role -->
+              {{ range $role := $.Roles }}
+              <td class="px-3 py-2.5 text-center">
+                {{ if hasPerm $role.Permissions $perm.ID }}
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold" title="Diberikan">
+                  ✓
+                </span>
+                {{ else }}
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-800/50 text-slate-600 text-xs font-bold" title="Tidak Diberikan">
+                  —
+                </span>
+                {{ end }}
+              </td>
+              {{ end }}
+            </tr>
+            {{ end }}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- MODAL: Tambah Role Baru -->
+<!-- ============================================================== -->
+<div id="modal-add-role" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
+  <div class="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh] mobile-bottom-sheet">
+    <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-slate-100 flex items-center space-x-2">
+        <span>🛡️</span>
+        <span>Buat Peran Baru (Custom Role)</span>
+      </h3>
+      <button type="button" onclick="document.getElementById('modal-add-role').classList.add('hidden')"
+              class="text-slate-500 hover:text-slate-300 text-base">✕</button>
+    </div>
+
+    <form action="/admin/roles/create" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Nama Peran *</label>
+        <input type="text" name="name" required placeholder="Contoh: Junior Developer"
+               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Slug (Identifier Unik) *</label>
+        <input type="text" name="slug" required placeholder="junior_dev"
+               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 font-mono focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Deskripsi Singkat</label>
+        <textarea name="description" rows="2" placeholder="Jelaskan cakupan tanggung jawab peran ini..."
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"></textarea>
+      </div>
+
+      <div class="pt-2">
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Pilih Hak Istimewa (Permissions)</label>
+        <div class="space-y-2 bg-slate-950/80 border border-slate-800 p-3 rounded-xl max-h-52 overflow-y-auto">
+          {{ range .Permissions }}
+          <label class="flex items-center space-x-2.5 text-xs text-slate-300 hover:text-slate-100 cursor-pointer">
+            <input type="checkbox" name="permissions[]" value="{{ .ID }}"
+                   class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500/30">
+            <div>
+              <span class="font-mono text-slate-200 text-[11px]">{{ .Code }}</span>
+              <span class="text-[10px] text-slate-400 block">{{ .Description }}</span>
+            </div>
+          </label>
+          {{ end }}
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 flex items-center justify-end space-x-2">
+        <button type="button" onclick="document.getElementById('modal-add-role').classList.add('hidden')"
+                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors">
+          Batal
+        </button>
+        <button type="submit"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950 transition-colors">
+          Simpan Peran
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- MODAL: Kelola Izin Peran Tertentu -->
+<!-- ============================================================== -->
+<div id="modal-edit-role-perms" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
+  <div class="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh] mobile-bottom-sheet">
+    <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-slate-100 flex items-center space-x-2">
+        <span>⚙️</span>
+        <span>Atur Izin: <span id="modal-role-name" class="text-emerald-400 font-bold"></span></span>
+      </h3>
+      <button type="button" onclick="document.getElementById('modal-edit-role-perms').classList.add('hidden')"
+              class="text-slate-500 hover:text-slate-300 text-base">✕</button>
+    </div>
+
+    <form id="form-edit-role-perms" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span>Centang hak akses yang diaktifkan untuk peran ini:</span>
+        <button type="button" onclick="toggleAllPermsCheckboxes(true)" class="text-emerald-400 hover:underline text-[11px]">Pilih Semua</button>
+      </div>
+
+      <div class="space-y-2 bg-slate-950/80 border border-slate-800 p-3 rounded-xl max-h-72 overflow-y-auto">
+        {{ range .Permissions }}
+        <label class="flex items-center space-x-2.5 text-xs text-slate-300 hover:text-slate-100 cursor-pointer">
+          <input type="checkbox" name="permissions[]" value="{{ .ID }}" data-perm-id="{{ .ID }}"
+                 class="role-perm-checkbox rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500/30">
+          <div>
+            <span class="font-mono text-slate-200 text-[11px]">{{ .Code }}</span>
+            <span class="text-[10px] text-slate-400 block">{{ .Description }}</span>
+          </div>
+        </label>
+        {{ end }}
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 flex items-center justify-end space-x-2">
+        <button type="button" onclick="document.getElementById('modal-edit-role-perms').classList.add('hidden')"
+                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors">
+          Batal
+        </button>
+        <button type="submit"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950 transition-colors">
+          Simpan Izin Peran
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openEditRolePermsModal(roleId, roleName, activePermIds) {
+  document.getElementById('modal-role-name').textContent = roleName;
+  document.getElementById('form-edit-role-perms').action = '/admin/roles/' + roleId + '/permissions';
+  
+  const checkboxes = document.querySelectorAll('.role-perm-checkbox');
+  checkboxes.forEach(cb => {
+    cb.checked = activePermIds.includes(cb.getAttribute('data-perm-id'));
+  });
+  
+  document.getElementById('modal-edit-role-perms').classList.remove('hidden');
+}
+
+function toggleAllPermsCheckboxes(checked) {
+  document.querySelectorAll('.role-perm-checkbox').forEach(cb => cb.checked = checked);
+}
+</script>
+
+{{ template "layout_foot" . }}
+{{ end }}

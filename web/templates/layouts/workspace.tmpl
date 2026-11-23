@@ -1,0 +1,121 @@
+{{ define "workspace_toolbar" }}
+<header class="h-12 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between shrink-0 select-none overflow-x-auto no-scrollbar whitespace-nowrap touch-scroll gap-2">
+  <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+    <!-- Mobile Sidebar Tree Explorer Toggle -->
+    <button type="button"
+            onclick="HeidiUI.toggleWorkspaceSidebar(true)"
+            class="md:hidden px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs flex items-center space-x-1 shadow-sm"
+            title="Buka Skema / Tabel">
+      <span>📂</span>
+      <span class="text-[11px] font-semibold">Tabel</span>
+    </button>
+
+    <a href="/?selected={{ .Session.ID }}" class="flex items-center space-x-2 text-emerald-400 hover:text-emerald-300 font-semibold text-sm">
+      <span class="w-6 h-6 rounded bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-mono text-xs font-bold">HW</span>
+      <span class="hidden sm:inline">HeidiWeb</span>
+    </a>
+
+    <span class="text-slate-700 hidden sm:inline">|</span>
+
+    <!-- Active Connection Badge & Quick Session Switcher -->
+    <div class="flex items-center space-x-1.5 sm:space-x-2">
+      <span class="w-2.5 h-2.5 rounded-full {{ colorDotClass .Session.ColorTag }}"></span>
+      <span class="font-medium text-xs text-slate-200 truncate max-w-[120px] sm:max-w-none">{{ .Session.Name }}</span>
+      <span class="px-2 py-0.5 text-[10px] font-semibold rounded border {{ dbBadgeClass .Session.DBType }}">
+        {{ dbLabel .Session.DBType }}
+      </span>
+      {{ if .Session.IsReadOnly }}
+      <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 hidden xs:inline" title="Mutations (INSERT/UPDATE/DELETE/DDL) are blocked">
+        READ-ONLY
+      </span>
+      {{ end }}
+      {{ if .Session.SSHConfig.Enabled }}
+      <span class="px-2 py-0.5 text-[10px] font-mono rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hidden md:inline">
+        SSH
+      </span>
+      {{ end }}
+      <span id="active-table-badge" class="hidden px-2 py-0.5 text-[11px] font-mono rounded bg-slate-800 text-emerald-300 border border-slate-700"></span>
+    </div>
+  </div>
+
+  <!-- Right Action Buttons -->
+  <div class="flex items-center space-x-1.5 shrink-0">
+    {{ if ne .Session.DBType "mongodb" }}
+    <button type="button"
+      hx-get="/workspace/{{ .Session.ID }}/table/new?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+      hx-target="#workspace-tab-content"
+      onclick="HeidiWorkspace.setActiveTabButton('structure')"
+      class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs flex items-center space-x-1">
+      <span>+ Table</span>
+    </button>
+    {{ end }}
+
+    <button type="button"
+      hx-get="/workspace/{{ .Session.ID }}/query?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+      hx-target="#workspace-tab-content"
+      onclick="HeidiWorkspace.setActiveTabButton('query')"
+      class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-medium flex items-center space-x-1"
+      title="Open SQL / Command Console (Alt+Q)">
+      <span>⚡ Query Console</span>
+    </button>
+
+    <button type="button"
+      hx-get="/workspace/{{ .Session.ID }}/export/modal?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+      hx-target="#global-modal-container"
+      class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs flex items-center space-x-1">
+      <span>⇅ Export / Import</span>
+    </button>
+
+    <button type="button"
+      onclick="document.body.dispatchEvent(new CustomEvent('refreshSidebarTree', {bubbles:true}))"
+      class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs"
+      title="Refresh Schema Tree (F5)">
+      ↻ Refresh
+    </button>
+
+    <button type="button"
+      onclick="HeidiWorkspace.toggleTheme()"
+      class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs"
+      title="Toggle Dark / Light Theme">
+      ◐ Theme
+    </button>
+
+    <a href="/?selected={{ .Session.ID }}"
+      class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs">
+      Sessions
+    </a>
+
+    {{ if .CurrentUser }}
+      {{ if or .CurrentUser.IsSuperAdmin (hasRole .CurrentUser.Roles "role_dba") (hasRole .CurrentUser.Roles "role_superadmin") }}
+      <a href="/admin/users"
+        class="px-2.5 py-1 rounded bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 text-xs font-medium"
+        title="Admin & RBAC Dashboard">
+        🛡️ Admin
+      </a>
+      {{ end }}
+    {{ end }}
+
+    <form method="POST" action="/sessions/{{ .Session.ID }}/disconnect" class="inline">
+      <button type="submit"
+        class="px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs">
+        Disconnect
+      </button>
+    </form>
+
+    {{ if .CurrentUser }}
+    <div class="flex items-center space-x-1.5 pl-2 border-l border-slate-800">
+      <span class="px-2 py-0.5 text-[11px] rounded bg-slate-800 text-slate-300 font-medium flex items-center space-x-1" title="{{ .CurrentUser.Username }} ({{ if .CurrentUser.IsSuperAdmin }}SuperAdmin{{ else }}User{{ end }})">
+        <span class="text-emerald-400">👤</span>
+        <span>{{ .CurrentUser.Username }}</span>
+      </span>
+      <a href="/logout"
+        class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-800/50 text-xs transition-colors"
+        title="Logout"
+        onclick="return confirm('Apakah Anda yakin ingin keluar?')">
+        🚪
+      </a>
+    </div>
+    {{ end }}
+  </div>
+</header>
+{{ end }}

@@ -1,0 +1,52 @@
+{{ define "admin_nav" }}
+<!-- Top Bar for Content Area in Admin -->
+<header class="h-16 bg-slate-900 border-b border-slate-800 px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-sm z-20">
+  <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+    <!-- Mobile Hamburger Toggle -->
+    <button type="button"
+            onclick="HeidiUI.toggleAppSidebar(true)"
+            class="md:hidden p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white border border-slate-700 text-xs shrink-0"
+            title="{{ t $.Lang "common.search" }}">
+      ☰
+    </button>
+    <div class="min-w-0">
+      <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-purple-400 font-mono leading-tight truncate">
+        {{ t $.Lang "nav.access_control" }}
+      </div>
+      <h1 class="text-xs sm:text-sm font-bold text-slate-100 tracking-tight flex items-center space-x-2 leading-tight truncate">
+        <span class="truncate">{{ defaultStr .Title "Admin Console" }}</span>
+      </h1>
+    </div>
+  </div>
+
+  <div class="flex items-center space-x-2 shrink-0 ml-2">
+    <a href="/"
+       class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs transition-colors flex items-center space-x-1 shadow-sm">
+      <span>←</span>
+      <span class="hidden sm:inline">{{ t $.Lang "nav.back_to_connections" }}</span>
+      <span class="sm:hidden">{{ t $.Lang "nav.connections" }}</span>
+    </a>
+  </div>
+</header>
+
+<!-- Alert notifications -->
+{{ if .Error }}
+<div class="mx-4 sm:mx-6 mt-3 sm:mt-4 p-3 rounded-xl bg-rose-950/80 border border-rose-700/80 text-rose-200 text-xs flex items-center justify-between shadow-sm">
+  <div class="flex items-center space-x-2">
+    <span class="text-rose-400 font-bold">⚠️</span>
+    <span>{{ .Error }}</span>
+  </div>
+  <button type="button" onclick="this.parentElement.remove()" class="text-rose-400 hover:text-rose-200 text-sm">✕</button>
+</div>
+{{ end }}
+
+{{ if .Message }}
+<div class="mx-4 sm:mx-6 mt-3 sm:mt-4 p-3 rounded-xl bg-emerald-950/80 border border-emerald-700/80 text-emerald-200 text-xs flex items-center justify-between shadow-sm">
+  <div class="flex items-center space-x-2">
+    <span class="text-emerald-400 font-bold">✔</span>
+    <span>{{ .Message }}</span>
+  </div>
+  <button type="button" onclick="this.parentElement.remove()" class="text-emerald-400 hover:text-emerald-200 text-sm">✕</button>
+</div>
+{{ end }}
+{{ end }}

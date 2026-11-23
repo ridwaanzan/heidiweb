@@ -1,0 +1,218 @@
+{{ define "tab_query_console.tmpl" }}
+<div class="h-full flex flex-col bg-slate-950" data-subtab-container>
+  <!-- Top Console Action Bar -->
+  <div class="p-2 sm:p-2.5 bg-slate-900 border-b border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
+      <button type="button" onclick="HeidiEditor.runQuery(false, 'execute')"
+        class="px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1 shadow shrink-0">
+        <span>▶ Run (F9)</span>
+      </button>
+
+      <button type="button" onclick="HeidiEditor.runQuery(true, 'execute')"
+        class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs shrink-0">
+        ▶ Selection
+      </button>
+
+      {{ if ne .Session.DBType "mongodb" }}
+      <button type="button" onclick="HeidiEditor.runQuery(false, 'explain')"
+        class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs shrink-0">
+        🔍 Explain
+      </button>
+      {{ end }}
+
+      <button type="button" onclick="HeidiEditor.formatSQL()"
+        class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs shrink-0">
+        ✨ Format
+      </button>
+    </div>
+
+    <!-- Save Snippet Inline Form -->
+    <form hx-post="/workspace/{{ .Session.ID }}/query/snippets"
+      hx-target="#workspace-tab-content"
+      onsubmit="this.querySelector('[name=query]').value = document.getElementById('sql-query-textarea').value;"
+      class="flex items-center space-x-1.5 shrink-0">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+      <input type="hidden" name="query" value="">
+      <input type="text" name="title" placeholder="Bookmark / snippet..." required
+        class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-slate-200 flex-1 sm:flex-none">
+      <button type="submit" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs shrink-0">
+        ★ Save
+      </button>
+    </form>
+  </div>
+
+  {{ if .FlashError }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-rose-950/90 border border-rose-700 text-rose-200 text-xs font-mono">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-emerald-950/90 border border-emerald-700 text-emerald-200 text-xs font-mono">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  <!-- Split View: Left Editor + Results, Right Snippets & History -->
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+    <!-- Left 9 Cols: Code Editor + Result Sets -->
+    <div class="lg:col-span-9 flex flex-col border-r border-slate-800 min-h-0 overflow-hidden">
+      <!-- Editor Box with Line Gutter & Autocomplete Dropdown -->
+      <form id="sql-query-form" hx-post="/workspace/{{ .Session.ID }}/query/execute" hx-target="#workspace-tab-content"
+        class="relative border-b border-slate-800 bg-slate-950 shrink-0" style="height: 210px;">
+        <input type="hidden" name="database" value="{{ .ActiveDB }}">
+        <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+        <input id="sql-query-action" type="hidden" name="action" value="execute">
+
+        <div class="h-full flex overflow-hidden">
+          <pre id="sql-editor-gutter" class="w-10 py-3 px-2 bg-slate-900/90 border-r border-slate-800 text-right font-mono text-xs text-slate-600 select-none overflow-hidden">1</pre>
+          <textarea id="sql-query-textarea" name="query" spellcheck="false"
+            placeholder="{{ if eq .Session.DBType "mongodb" }}{ &quot;ping&quot;: 1 } or { &quot;dbStats&quot;: 1 }{{ else }}-- Write SQL statements separated by semicolons (;). Press F9 or Ctrl+Enter to execute.&#10;SELECT * FROM products LIMIT 25;{{ end }}"
+            class="sql-editor-area flex-1 h-full bg-slate-950 text-emerald-100 p-3 text-xs font-mono resize-none focus:outline-none overflow-y-auto">{{ .QueryText }}</textarea>
+        </div>
+
+        <!-- Context-Aware Autocomplete Floating Box -->
+        <div id="sql-autocomplete-box" class="hidden absolute left-12 bottom-2 z-30 w-80 bg-slate-900 border border-emerald-500/60 rounded-lg shadow-2xl overflow-hidden"></div>
+      </form>
+
+      <!-- Query Execution Output Area -->
+      <div class="flex-1 overflow-auto min-h-0 bg-slate-950 p-3 space-y-4">
+        {{ if .ExecResult }}
+          <div class="flex items-center justify-between text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
+            <div class="flex items-center space-x-3">
+              <span class="font-semibold {{ if .ExecResult.Error }}text-rose-400{{ else }}text-emerald-400{{ end }}">
+                {{ if .IsExplain }}🔍 Execution Plan{{ else }}✔ Execution Summary{{ end }}
+              </span>
+              <span class="text-slate-400">Statements: <strong class="font-mono text-slate-200">{{ len .ExecResult.ResultSets }}</strong></span>
+              <span class="text-slate-400">Affected Rows: <strong class="font-mono text-amber-300">{{ .ExecResult.TotalAffected }}</strong></span>
+            </div>
+            <span class="font-mono text-slate-300">Total Time: <strong>{{ .ExecResult.TotalDurationMs }} ms</strong></span>
+          </div>
+
+          {{ range .ExecResult.ResultSets }}
+          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-[11px]">
+              <span class="font-mono text-sky-300 truncate max-w-2xl" title="{{ .Statement }}">
+                #{{ .Index }}: {{ .Statement }}
+              </span>
+              <span class="font-mono text-slate-400 shrink-0 ml-2">
+                {{ if .IsSelect }}{{ .RowCount }} rows{{ else }}{{ .AffectedRows }} affected{{ end }} ({{ .DurationMs }} ms)
+              </span>
+            </div>
+
+            {{ if .Error }}
+            <div class="p-3 bg-rose-950/60 text-rose-200 font-mono text-xs">{{ .Error }}</div>
+            {{ else if .IsSelect }}
+            <div class="overflow-x-auto max-h-96">
+              <table class="heidi-grid-table">
+                <thead>
+                  <tr>
+                    <th class="w-10 text-center">#</th>
+                    {{ range .Columns }}
+                    <th>{{ . }}</th>
+                    {{ end }}
+                  </tr>
+                </thead>
+                <tbody>
+                  {{ range $rIdx, $r := .Rows }}
+                  <tr>
+                    <td class="text-center text-slate-500">{{ add $rIdx 1 }}</td>
+                    {{ range $r }}
+                    <td>
+                      {{ if .IsNull }}
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-500 italic text-[10px]">NULL</span>
+                      {{ else if .IsJSON }}
+                        <pre class="text-xs font-mono text-emerald-300 whitespace-pre-wrap">{{ .Value }}</pre>
+                      {{ else }}
+                        <span class="text-slate-200">{{ .Value }}</span>
+                      {{ end }}
+                    </td>
+                    {{ end }}
+                  </tr>
+                  {{ else }}
+                  <tr><td colspan="{{ add (len .Columns) 1 }}" class="text-center py-4 text-slate-500">Empty result set (0 rows)</td></tr>
+                  {{ end }}
+                </tbody>
+              </table>
+            </div>
+            {{ else }}
+            <div class="px-3 py-2.5 text-xs text-emerald-300 font-mono">
+              ✔ Statement executed successfully. Rows affected: {{ .AffectedRows }}
+            </div>
+            {{ end }}
+          </div>
+          {{ end }}
+        {{ else }}
+          <div class="h-full flex flex-col items-center justify-center text-slate-500 text-xs py-12 space-y-2">
+            <div class="text-2xl">⚡</div>
+            <div>Enter a SQL query or MongoDB command above and press <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">F9</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Ctrl+Enter</kbd></div>
+            <div class="text-[11px] text-slate-600">Context-aware autocomplete is active for all tables and columns in <code class="text-slate-400">{{ .ActiveDB }}</code>.</div>
+          </div>
+        {{ end }}
+      </div>
+    </div>
+
+    <!-- Right 3 Cols: Saved Snippets & Query History -->
+    <aside class="lg:col-span-3 bg-slate-900/90 flex flex-col min-h-0 overflow-hidden">
+      <div class="flex border-b border-slate-800 text-xs">
+        <button type="button" data-subtab-btn="qside" onclick="HeidiUI.switchSubTab('qside', 'snippets', this)"
+          class="flex-1 py-2 font-medium border-b-2 border-emerald-500 text-emerald-400 bg-slate-800/80">
+          ★ Snippets ({{ len .Snippets }})
+        </button>
+        <button type="button" data-subtab-btn="qside" onclick="HeidiUI.switchSubTab('qside', 'history', this)"
+          class="flex-1 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+          🕒 History ({{ len .History }})
+        </button>
+      </div>
+
+      <!-- Snippets List -->
+      <div data-subtab-panel="qside" data-subtab-id="snippets" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+        {{ range .Snippets }}
+        <div class="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-slate-700 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-300 truncate">{{ .Title }}</span>
+            <button type="button"
+              hx-delete="/workspace/{{ $.Session.ID }}/query/snippets/{{ .ID }}"
+              hx-target="#workspace-tab-content"
+              class="text-[10px] text-slate-500 hover:text-rose-400">✕</button>
+          </div>
+          <pre class="text-[11px] font-mono text-slate-400 truncate">{{ .QueryText }}</pre>
+          <button type="button"
+            data-snippet="{{ .QueryText }}"
+            onclick="HeidiEditor.loadSnippet(this.getAttribute('data-snippet'))"
+            class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px]">
+            Load into Editor
+          </button>
+        </div>
+        {{ else }}
+        <div class="text-center py-6 text-slate-500 text-xs">No saved snippets</div>
+        {{ end }}
+      </div>
+
+      <!-- Query History List -->
+      <div data-subtab-panel="qside" data-subtab-id="history" class="hidden flex-1 overflow-y-auto p-2.5 space-y-2">
+        {{ range .History }}
+        <div class="p-2 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-slate-700 space-y-1 cursor-pointer"
+          data-query="{{ .QueryText }}"
+          onclick="HeidiEditor.loadSnippet(this.getAttribute('data-query'))">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="px-1.5 py-0.2 rounded {{ if eq .Status "OK" }}bg-emerald-500/20 text-emerald-300{{ else }}bg-rose-500/20 text-rose-300{{ end }}">
+              {{ .Status }} ({{ .DurationMs }} ms)
+            </span>
+            <span class="text-slate-500 font-mono">{{ .ExecutedAt.Format "15:04:05" }}</span>
+          </div>
+          <pre class="text-[11px] font-mono text-slate-300 truncate">{{ .QueryText }}</pre>
+        </div>
+        {{ else }}
+        <div class="text-center py-6 text-slate-500 text-xs">No queries executed yet</div>
+        {{ end }}
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var rawSchema = {{ json .AutocompleteSchema }};
+    if (window.HeidiEditor) {
+      HeidiEditor.initConsole(rawSchema);
+    }
+  })();
+</script>
+{{ end }}

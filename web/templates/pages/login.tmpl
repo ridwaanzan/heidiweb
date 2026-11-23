@@ -1,0 +1,105 @@
+{{ define "login.tmpl" }}
+{{ template "layout_head" . }}
+
+<div class="min-h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-slate-950">
+  <div class="sm:mx-auto sm:w-full sm:max-w-md">
+    <!-- Brand Logo & Header -->
+    <div class="flex justify-center">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-mono text-xl font-bold text-emerald-400 shadow-lg shadow-emerald-950">
+        HW
+      </div>
+    </div>
+    <h2 class="mt-4 text-center text-2xl font-bold tracking-tight text-slate-100">
+      {{ t $.Lang "brand.name" }} {{ t $.Lang "brand.subtitle" }}
+    </h2>
+    <p class="mt-1 text-center text-xs text-slate-400">
+      {{ t $.Lang "auth.login_desc" }}
+    </p>
+
+    <!-- Language Switcher Bar -->
+    <div class="mt-4 flex items-center justify-center space-x-1.5">
+      {{ range $l := supportedLangs }}
+      <a href="/set-lang?lang={{ $l.Code }}"
+         class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors flex items-center space-x-1.5 {{ if eq $.Lang $l.Code }}bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 border border-transparent{{ end }}"
+         title="{{ $l.Name }}">
+        <span>{{ $l.Flag }}</span>
+        <span>{{ $l.Name }}</span>
+      </a>
+      {{ end }}
+    </div>
+  </div>
+
+  <div class="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
+    <div class="bg-slate-900 border border-slate-800 py-8 px-6 sm:px-10 shadow-2xl rounded-2xl space-y-6">
+
+      {{ if .Error }}
+      <div class="p-3.5 rounded-xl bg-rose-950/80 border border-rose-700/80 text-rose-200 text-xs flex items-center space-x-2">
+        <span class="text-rose-400 font-bold">⚠️</span>
+        <span>{{ .Error }}</span>
+      </div>
+      {{ end }}
+
+      {{ if .Message }}
+      <div class="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-700/80 text-emerald-200 text-xs flex items-center space-x-2">
+        <span class="text-emerald-400 font-bold">✔</span>
+        <span>{{ .Message }}</span>
+      </div>
+      {{ end }}
+
+      <!-- Login Form -->
+      <form class="space-y-5" action="/login" method="POST">
+        <div>
+          <label for="username" class="block text-xs font-medium text-slate-300">
+            {{ t $.Lang "auth.username_or_email" }}
+          </label>
+          <div class="mt-1.5">
+            <input id="username" name="username" type="text" autocomplete="username" required
+                   placeholder="admin / user@company.com"
+                   class="block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between">
+            <label for="password" class="block text-xs font-medium text-slate-300">
+              {{ t $.Lang "auth.password" }}
+            </label>
+          </div>
+          <div class="mt-1.5">
+            <input id="password" name="password" type="password" autocomplete="current-password" required
+                   placeholder="••••••••••••"
+                   class="block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+          </div>
+        </div>
+
+        <div>
+          <button type="submit"
+                  class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-lg shadow-emerald-950 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-colors">
+            {{ t $.Lang "auth.sign_in_btn" }}
+          </button>
+        </div>
+      </form>
+
+      <!-- Default Admin Hint Box -->
+      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+        <div class="text-slate-300 font-semibold flex items-center space-x-1">
+          <span>🔑</span>
+          <span>{{ t $.Lang "auth.default_account_note" }}</span>
+        </div>
+        <p>Username: <code class="text-emerald-400">admin</code> &bull; Password: <code class="text-emerald-400">admin12345</code></p>
+      </div>
+
+      <!-- Security Notice -->
+      <div class="text-center pt-3 border-t border-slate-800/80">
+        <p class="text-xs text-slate-400 flex items-center justify-center space-x-1.5">
+          <span>🔒</span>
+          <span>{{ t $.Lang "auth.admin_managed_note" }}</span>
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{{ template "layout_foot" . }}
+{{ end }}

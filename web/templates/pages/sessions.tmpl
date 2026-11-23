@@ -1,0 +1,358 @@
+{{ define "sessions.tmpl" }}
+{{ template "layout_head" . }}
+
+<div class="h-full flex bg-slate-950 overflow-hidden">
+  {{ template "app_sidebar" . }}
+
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    <!-- Top Content Header -->
+    <header class="h-16 bg-slate-900 border-b border-slate-800 px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-sm z-20">
+      <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+        <!-- Mobile Sidebar Toggle -->
+        <button type="button"
+                onclick="HeidiUI.toggleAppSidebar(true)"
+                class="md:hidden p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white border border-slate-700 text-xs shrink-0"
+                title="Buka Navigasi">
+          ☰
+        </button>
+        <div class="min-w-0">
+          <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-emerald-400 font-mono leading-tight truncate">
+            {{ t $.Lang "sessions.title" }}
+          </div>
+          <h1 class="text-xs sm:text-sm font-bold text-slate-100 tracking-tight leading-tight truncate">
+            {{ t $.Lang "sessions.title" }}
+          </h1>
+        </div>
+      </div>
+
+      <!-- Center Search & Filter Input (Desktop/Tablet) -->
+      <div class="hidden sm:flex items-center space-x-3 w-64 md:w-80 lg:w-96 mx-3">
+        <div class="relative w-full">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 text-xs">
+            🔍
+          </span>
+          <input type="text"
+                 id="search-conn-input"
+                 oninput="HeidiSessions.onSearchInput(this.value); document.getElementById('search-clear-btn').classList.toggle('hidden', !this.value.trim());"
+                 placeholder="{{ t $.Lang "sessions.search_placeholder" }}"
+                 class="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-8 pr-8 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500/30 transition-all">
+          <button type="button"
+                  id="search-clear-btn"
+                  onclick="document.getElementById('search-conn-input').value = ''; HeidiSessions.onSearchInput(''); this.classList.add('hidden');"
+                  class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300 text-xs">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Actions: + New Connection -->
+      <div class="flex items-center space-x-2 shrink-0">
+        <!-- New Connection Dropdown / Button (Click to Open, Click outside/item to Close) -->
+        <div class="relative" id="new-connection-dropdown-wrapper">
+          <button type="button"
+            id="new-conn-dropdown-btn"
+            onclick="HeidiUI.toggleDropdown('new-conn-menu')"
+            class="px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950 flex items-center space-x-1.5 transition-colors">
+            <span class="hidden sm:inline">{{ t $.Lang "sessions.new_connection" }}</span>
+            <span class="sm:hidden">{{ t $.Lang "sessions.new_short" }}</span>
+            <span class="text-[10px]">▼</span>
+          </button>
+
+          <!-- Dropdown Menu of DB Types (Hidden by default) -->
+          <div id="new-conn-menu"
+               class="hidden absolute right-0 mt-2 w-56 sm:w-64 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+            <div class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800">
+              {{ t $.Lang "sessions.choose_engine" }}
+            </div>
+            <button type="button"
+              hx-get="/sessions/new?type=postgres"
+              hx-target="#modal-container"
+              onclick="HeidiUI.closeDropdown('new-conn-menu')"
+              class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 flex items-center justify-between transition-colors">
+              <span class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span>PostgreSQL</span>
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">pgx/v5</span>
+            </button>
+            <button type="button"
+              hx-get="/sessions/new?type=mysql"
+              hx-target="#modal-container"
+              onclick="HeidiUI.closeDropdown('new-conn-menu')"
+              class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 flex items-center justify-between transition-colors">
+              <span class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span>MySQL / MariaDB</span>
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">3306</span>
+            </button>
+            <button type="button"
+              hx-get="/sessions/new?type=oracle"
+              hx-target="#modal-container"
+              onclick="HeidiUI.closeDropdown('new-conn-menu')"
+              class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 flex items-center justify-between transition-colors">
+              <span class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                <span>OracleDB</span>
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">go-ora</span>
+            </button>
+            <button type="button"
+              hx-get="/sessions/new?type=sqlite"
+              hx-target="#modal-container"
+              onclick="HeidiUI.closeDropdown('new-conn-menu')"
+              class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 flex items-center justify-between transition-colors">
+              <span class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>SQLite 3</span>
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">embedded</span>
+            </button>
+            <button type="button"
+              hx-get="/sessions/new?type=mongodb"
+              hx-target="#modal-container"
+              onclick="HeidiUI.closeDropdown('new-conn-menu')"
+              class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 flex items-center justify-between transition-colors">
+              <span class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                <span>MongoDB</span>
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">NoSQL</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile Search Row (< sm) -->
+    <div class="sm:hidden px-4 py-2 bg-slate-900/90 border-b border-slate-800">
+      <div class="relative w-full">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 text-xs">
+          🔍
+        </span>
+        <input type="text"
+               id="search-conn-input-mobile"
+               oninput="HeidiSessions.onSearchInput(this.value); document.getElementById('search-clear-btn-mobile').classList.toggle('hidden', !this.value.trim());"
+               placeholder="{{ t $.Lang "sessions.search_placeholder" }}"
+               class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-8 pr-8 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none">
+        <button type="button"
+                id="search-clear-btn-mobile"
+                onclick="document.getElementById('search-conn-input-mobile').value = ''; HeidiSessions.onSearchInput(''); this.classList.add('hidden');"
+                class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300 text-xs">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Buttons Bar (Mobile touch scrollable) -->
+    <div class="bg-slate-900/60 border-b border-slate-800/80 px-4 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between overflow-x-auto no-scrollbar touch-scroll whitespace-nowrap shrink-0 z-20">
+      <div class="flex items-center space-x-1.5 text-xs">
+        <span class="text-slate-500 font-medium mr-1 text-[11px] uppercase tracking-wider shrink-0">{{ t $.Lang "sessions.engine_label" }}</span>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('all', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-emerald-500/20 text-emerald-300 border-emerald-500/50">
+        {{ t $.Lang "common.all" }}
+      </button>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('postgres', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200">
+        🐘 PostgreSQL
+      </button>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('mysql', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200">
+        🐬 MySQL / MariaDB
+      </button>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('oracle', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200">
+        🏛️ OracleDB
+      </button>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('sqlite', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200">
+        🗄️ SQLite 3
+      </button>
+      <button type="button"
+              data-engine-filter-btn
+              onclick="HeidiSessions.setEngine('mongodb', this)"
+              class="px-3 py-1 rounded-lg border text-xs font-medium transition-colors bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200">
+        🍃 MongoDB
+      </button>
+    </div>
+
+    <!-- Active Filter Counter -->
+    <div class="text-[11px] text-slate-400 font-mono hidden sm:block">
+      Total {{ len .Groups }} {{ t $.Lang "sessions.engine_label" }}
+    </div>
+  </div>
+
+  {{ if .Error }}
+  <div class="mx-4 sm:mx-6 mt-3 sm:mt-4 px-4 py-3 rounded-xl bg-rose-950/90 border border-rose-700 text-rose-200 text-xs flex items-center justify-between shadow-lg">
+    <span><strong>Error:</strong> {{ .Error }}</span>
+    <button type="button" onclick="this.parentElement.remove()" class="text-rose-400 hover:text-white font-bold ml-2">✕</button>
+  </div>
+  {{ end }}
+
+  {{ if .Message }}
+  <div class="mx-4 sm:mx-6 mt-3 sm:mt-4 px-4 py-3 rounded-xl bg-emerald-950/90 border border-emerald-700 text-emerald-200 text-xs flex items-center justify-between shadow-lg">
+    <span>✔ {{ .Message }}</span>
+    <button type="button" onclick="this.parentElement.remove()" class="text-emerald-400 hover:text-white font-bold ml-2">✕</button>
+  </div>
+  {{ end }}
+
+  <!-- Main Card List Grid Content -->
+  <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl w-full mx-auto">
+    {{ range .Groups }}
+    <section class="space-y-3 sm:space-y-4">
+      <!-- Folder / Group Header -->
+      <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+        <div class="flex items-center space-x-2">
+          <span class="text-base">📁</span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">{{ .Name }}</h2>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">
+            {{ len .Connections }} database
+          </span>
+        </div>
+      </div>
+
+      <!-- Card Grid for this Group -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        {{ range .Connections }}
+        <div data-connection-card
+             data-db-type="{{ .DBType }}"
+             data-name="{{ .Name }}"
+             data-host="{{ .Host }}"
+             data-dbname="{{ defaultStr .DatabaseName .ServiceName }}"
+             data-file="{{ .FilePath }}"
+             class="group relative bg-slate-900/90 hover:bg-slate-850 border border-slate-800/90 hover:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg hover:shadow-2xl transition-all duration-200 flex flex-col justify-between hover:-translate-y-0.5">
+          
+          <!-- Card Header & Metadata -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2">
+                <span class="w-3 h-3 rounded-full {{ colorDotClass .ColorTag }} shadow-sm"></span>
+                <span class="px-2.5 py-0.5 text-[10px] font-semibold rounded-md border {{ dbBadgeClass .DBType }}">
+                  {{ dbLabel .DBType }}
+                </span>
+              </div>
+
+              {{ if .IsConnected }}
+              <span class="px-2 py-0.5 text-[9px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center space-x-1 animate-pulse">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>{{ t $.Lang "sessions.connected" }}</span>
+              </span>
+              {{ else }}
+              <span class="text-[10px] text-slate-500 font-mono">{{ t $.Lang "sessions.idle" }}</span>
+              {{ end }}
+            </div>
+
+            <!-- Clickable Title & Details to Trigger Edit Modal -->
+            <div class="cursor-pointer space-y-2"
+                 hx-get="/sessions/{{ .ID }}/form"
+                 hx-target="#modal-container"
+                 title="Klik untuk mengedit konfigurasi koneksi ini">
+              
+              <h3 class="text-base font-semibold text-slate-100 group-hover:text-emerald-400 transition-colors tracking-tight truncate">
+                {{ .Name }}
+              </h3>
+
+              <!-- Connection Target String (Host:Port or SQLite File) -->
+              <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-[11px] font-mono text-slate-300 truncate">
+                {{ if eq .DBType "sqlite" }}
+                  <div class="text-emerald-400 truncate flex items-center space-x-1.5">
+                    <span>🗄️</span>
+                    <span class="truncate">{{ .FilePath }}</span>
+                  </div>
+                {{ else }}
+                  <div class="text-sky-300 truncate flex items-center space-x-1.5">
+                    <span>🌐</span>
+                    <span class="truncate">{{ defaultStr .Host "127.0.0.1" }}:{{ .Port }}</span>
+                  </div>
+                  <div class="text-slate-400 text-[10px] truncate mt-0.5">
+                    Database: <span class="text-slate-200">{{ defaultStr .DatabaseName .ServiceName }}</span>
+                    {{ if .Username }}• User: <span class="text-slate-200">{{ .Username }}</span>{{ end }}
+                  </div>
+                {{ end }}
+              </div>
+            </div>
+
+            <!-- Security & Safety Tags -->
+            <div class="flex flex-wrap gap-1.5 mt-3">
+              {{ if .IsReadOnly }}
+              <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                🔒 Read-Only
+              </span>
+              {{ end }}
+              {{ if .SSHConfig.Enabled }}
+              <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                🛡️ SSH Tunnel
+              </span>
+              {{ end }}
+              {{ if .SSLConfig.Enabled }}
+              <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                🔒 SSL Encrypted
+              </span>
+              {{ end }}
+            </div>
+          </div>
+
+          <!-- Card Action Buttons Footer -->
+          <div class="mt-5 pt-3.5 border-t border-slate-800 flex items-center justify-between shrink-0">
+            <!-- Edit / Configure Modal Button -->
+            <button type="button"
+              hx-get="/sessions/{{ .ID }}/form"
+              hx-target="#modal-container"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-medium flex items-center space-x-1.5 transition-colors">
+              <span>⚙️ {{ t $.Lang "common.edit" }}</span>
+            </button>
+
+            <!-- Direct Connect / Open Workspace Button -->
+            <form method="POST" action="/sessions/{{ .ID }}/connect" class="inline">
+              <button type="submit"
+                class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-950 flex items-center space-x-1.5 transition-colors">
+                <span>{{ t $.Lang "sessions.open_workspace" }}</span>
+                <span>→</span>
+              </button>
+            </form>
+          </div>
+
+        </div>
+        {{ end }}
+
+        <!-- Dashed Add Connection Card for this Group -->
+        <button type="button"
+          hx-get="/sessions/new?type=postgres"
+          hx-target="#modal-container"
+          class="border-2 border-dashed border-slate-800 hover:border-emerald-500/60 rounded-2xl p-6 flex flex-col items-center justify-center space-y-2 text-slate-500 hover:text-emerald-400 bg-slate-900/30 hover:bg-slate-900/60 transition-all min-h-[220px] group">
+          <div class="w-12 h-12 rounded-2xl bg-slate-800 group-hover:bg-emerald-500/20 border border-slate-700 group-hover:border-emerald-500/40 flex items-center justify-center text-xl transition-all">
+            +
+          </div>
+          <span class="text-xs font-semibold">{{ t $.Lang "sessions.add_new_database" }}</span>
+          <span class="text-[10px] text-slate-500">PostgreSQL, MySQL, Oracle, SQLite, MongoDB</span>
+        </button>
+      </div>
+    </section>
+    {{ end }}
+  </main>
+  </div>
+
+  <!-- Modal Container for Popup Dialogs -->
+  <div id="modal-container"></div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.HeidiWorkspace) {
+      HeidiWorkspace.initTheme();
+    }
+  });
+</script>
+
+{{ template "layout_foot" . }}
+{{ end }}

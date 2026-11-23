@@ -1,0 +1,103 @@
+{{ define "dashboard.tmpl" }}
+{{ template "layout_head" . }}
+
+<div class="h-full flex flex-col bg-slate-950 overflow-hidden">
+  <!-- PANEL 1: Top Toolbar -->
+  {{ template "workspace_toolbar" . }}
+
+  <!-- Middle Area: Left Sidebar Tree + Center Multi-Tab Workspace -->
+  <div class="flex-1 flex overflow-hidden min-h-0 relative">
+    <!-- Mobile Backdrop Overlay for Schema Tree -->
+    <div id="workspace-sidebar-backdrop"
+         onclick="HeidiUI.toggleWorkspaceSidebar(false)"
+         class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden transition-opacity"></div>
+
+    <!-- PANEL 2: Left Resizable Sidebar Tree Explorer (Drawer on mobile, static on desktop) -->
+    <aside id="workspace-sidebar"
+      hx-get="/workspace/{{ .Session.ID }}/tree?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+      hx-trigger="refreshSidebarTree from:body"
+      hx-swap="innerHTML"
+      class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 overflow-hidden select-none transition-transform duration-300 ease-in-out -translate-x-full md:relative md:translate-x-0 md:w-[280px] md:z-auto shadow-2xl md:shadow-none">
+      {{ template "sidebar_tree.tmpl" . }}
+    </aside>
+
+    <!-- Vertical Resizer Splitter (Desktop Only) -->
+    <div id="sidebar-splitter" class="hidden md:block splitter-v bg-slate-800/80 shrink-0"></div>
+
+    <!-- PANEL 3 & 4: Right Column (Center Multi-Tab Workspace + Bottom SQL Log) -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <!-- Workspace Multi-Tab Header Bar (HeidiSQL Tabs) -->
+      <nav class="h-9 bg-slate-900 border-b border-slate-800 px-2 flex items-center space-x-1 shrink-0 select-none overflow-x-auto">
+        <button id="ws-tab-btn-host" type="button" data-workspace-tab="host"
+          hx-get="/workspace/{{ .Session.ID }}/host"
+          hx-target="#workspace-tab-content"
+          onclick="HeidiWorkspace.setActiveTabButton('host')"
+          class="px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-t flex items-center space-x-1.5">
+          <span>🖥 Host</span>
+        </button>
+
+        <button id="ws-tab-btn-database" type="button" data-workspace-tab="database"
+          hx-get="/workspace/{{ .Session.ID }}/database?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+          hx-target="#workspace-tab-content"
+          onclick="HeidiWorkspace.setActiveTabButton('database')"
+          class="px-3 py-1.5 text-xs font-medium bg-slate-800 text-emerald-400 border-b-2 border-emerald-500 rounded-t flex items-center space-x-1.5">
+          <span>🗄 Database: <span class="font-mono">{{ defaultStr .ActiveDB "main" }}</span></span>
+        </button>
+
+        <button id="ws-tab-btn-structure" type="button" data-workspace-tab="structure"
+          hx-target="#workspace-tab-content"
+          onclick="HeidiWorkspace.setActiveTabButton('structure')"
+          class="hidden px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-t flex items-center space-x-1.5">
+          <span>🔧 <span class="tab-title-label">Table</span></span>
+        </button>
+
+        <button id="ws-tab-btn-data" type="button" data-workspace-tab="data"
+          hx-target="#workspace-tab-content"
+          onclick="HeidiWorkspace.setActiveTabButton('data')"
+          class="hidden px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-t flex items-center space-x-1.5">
+          <span>📊 <span class="tab-title-label">Data</span></span>
+        </button>
+
+        <button id="ws-tab-btn-query" type="button" data-workspace-tab="query"
+          hx-get="/workspace/{{ .Session.ID }}/query?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}"
+          hx-target="#workspace-tab-content"
+          onclick="HeidiWorkspace.setActiveTabButton('query')"
+          class="px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-t flex items-center space-x-1.5">
+          <span>⚡ Query</span>
+        </button>
+      </nav>
+
+      <!-- Center Active Tab Content Area -->
+      <main id="workspace-tab-content" class="flex-1 overflow-auto bg-slate-950 min-h-0">
+        {{ if .DBBundle }}
+          {{ template "tab_database.tmpl" . }}
+        {{ else }}
+          {{ template "tab_host.tmpl" . }}
+        {{ end }}
+      </main>
+
+      <!-- Horizontal Resizer Splitter -->
+      <div id="sqllog-splitter" class="splitter-h bg-slate-800/80 shrink-0"></div>
+
+      <!-- PANEL 5: Bottom SQL / Command Log Panel (HeidiSQL Bottom Log) -->
+      <footer id="workspace-sqllog-panel" style="height: 135px;"
+        hx-get="/workspace/{{ .Session.ID }}/logs"
+        hx-trigger="sqlLogUpdated from:body"
+        hx-swap="innerHTML"
+        class="bg-slate-900 border-t border-slate-800 shrink-0 overflow-hidden flex flex-col">
+        {{ template "bottom_sql_log.tmpl" . }}
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.HeidiWorkspace) {
+      HeidiWorkspace.init('{{ .Session.ID }}', '{{ .ActiveDB }}', '{{ .ActiveSchema }}');
+    }
+  });
+</script>
+
+{{ template "layout_foot" . }}
+{{ end }}

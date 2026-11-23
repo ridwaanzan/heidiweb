@@ -1,0 +1,15 @@
+{{ define "toast.tmpl" }}
+<div class="p-3.5 rounded-lg shadow-xl border flex items-start justify-between space-x-3 transition-all
+  {{ if eq .Type "error" }}bg-rose-950/95 border-rose-700 text-rose-100{{ else }}bg-emerald-950/95 border-emerald-600 text-emerald-100{{ end }}">
+  <div class="text-xs space-y-1">
+    {{ if .Title }}
+    <div class="font-semibold flex items-center space-x-1.5">
+      <span>{{ if eq .Type "error" }}✖{{ else }}✔{{ end }}</span>
+      <span>{{ .Title }}</span>
+    </div>
+    {{ end }}
+    <div class="font-mono break-all text-slate-200">{{ .Message }}</div>
+  </div>
+  <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+</div>
+{{ end }}

@@ -1,0 +1,38 @@
+{{ define "layout_head" }}
+<!DOCTYPE html>
+<html lang="en" class="dark h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ defaultStr .Title "HeidiWeb — Universal Web Database Manager" }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/alpine.min.js" defer></script>
+  <script src="/static/js/editor.js" defer></script>
+  <script src="/static/js/workspace.js" defer></script>
+</head>
+<body class="h-full bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-hidden flex flex-col">
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 max-w-md space-y-2"></div>
+  <div id="global-modal-container" class="z-40"></div>
+{{ end }}
+
+{{ define "layout_foot" }}
+</body>
+</html>
+{{ end }}

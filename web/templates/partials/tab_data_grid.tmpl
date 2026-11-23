@@ -1,0 +1,280 @@
+{{ define "tab_data_grid.tmpl" }}
+<div class="h-full flex flex-col bg-slate-950">
+  <!-- Top Bar: Quick WHERE Filter, Insert Row Toggle, Bulk Delete, Export, and Structure Switch -->
+  <div class="p-2 sm:p-2.5 bg-slate-900 border-b border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
+    <!-- Quick WHERE Filter Form -->
+    <form id="grid-filter-form"
+      hx-get="/workspace/{{ .Session.ID }}/table/data"
+      hx-target="#workspace-tab-content"
+      class="flex-1 flex items-center space-x-1.5 min-w-0">
+      <input type="hidden" name="db" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+      <input type="hidden" name="table" value="{{ .Table }}">
+      <input type="hidden" name="sort" value="{{ .Grid.SortColumn }}">
+      <input type="hidden" name="dir" value="{{ .Grid.SortDir }}">
+      <input type="hidden" name="page_size" value="{{ .Grid.PageSize }}">
+
+      <span class="px-2 py-1 rounded bg-slate-800 text-amber-300 font-mono text-xs font-semibold border border-slate-700 shrink-0">WHERE</span>
+      <input id="grid-where-input" type="text" name="where" value="{{ .Grid.WhereFilter }}"
+        placeholder="e.g. status = 'PAID' (Press Enter)"
+        class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+      <button type="submit" class="px-3 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-medium shrink-0">
+        Apply
+      </button>
+      {{ if .Grid.WhereFilter }}
+      <button type="button"
+        onclick="document.getElementById('grid-where-input').value=''; document.getElementById('grid-filter-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));"
+        class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs shrink-0">
+        Clear
+      </button>
+      {{ end }}
+    </form>
+
+    <!-- Right Controls -->
+    <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
+      {{ if not .Session.IsReadOnly }}
+      <button id="btn-delete-selected-rows" type="button"
+        onclick="HeidiWorkspace.deleteSelectedRows('{{ .Session.ID }}', '{{ .ActiveDB }}', '{{ .ActiveSchema }}', '{{ .Table }}')"
+        class="hidden px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium">
+        🗑 Delete Selected (<span id="selected-rows-count">0</span>)
+      </button>
+
+      <button type="button"
+        onclick="HeidiUI.toggleModal('grid-insert-row-drawer')"
+        class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+        + Insert Row
+      </button>
+      {{ end }}
+
+      <button type="button"
+        onclick="HeidiWorkspace.openObject('{{ .Session.ID }}', '{{ .ActiveDB }}', '{{ .ActiveSchema }}', '{{ .Table }}', false, 'structure')"
+        class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs">
+        🔧 Structure
+      </button>
+
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/export/modal?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}"
+        hx-target="#global-modal-container"
+        class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">
+        ⬇ Export
+      </button>
+    </div>
+  </div>
+
+  {{ if .FlashError }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-rose-950/90 border border-rose-700 text-rose-200 text-xs font-mono">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-emerald-950/90 border border-emerald-700 text-emerald-200 text-xs font-mono">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  <!-- Collapsible Inline "Insert New Row" Drawer -->
+  {{ if not .Session.IsReadOnly }}
+  <div id="grid-insert-row-drawer" class="hidden bg-slate-900/95 border-b border-emerald-500/40 p-3 shrink-0">
+    <form hx-post="/workspace/{{ .Session.ID }}/table/data/insert" hx-target="#workspace-tab-content" class="space-y-3">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+      <input type="hidden" name="table" value="{{ .Table }}">
+
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-emerald-400">➕ Insert New Row into <code class="font-mono">{{ .Table }}</code></span>
+        <div class="space-x-2">
+          <button type="button" onclick="HeidiUI.toggleModal('grid-insert-row-drawer', false)" class="px-2.5 py-1 rounded bg-slate-800 text-slate-400 text-xs">Cancel</button>
+          <button type="submit" class="px-3.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">✔ Save New Row</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 max-h-48 overflow-y-auto pr-1">
+        {{ range .Grid.Columns }}
+        <div class="bg-slate-950 border border-slate-800 rounded p-2">
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-[11px] font-mono font-semibold text-slate-200 truncate" title="{{ .Name }}">
+              {{ if .IsPrimaryKey }}🔑 {{ end }}{{ .Name }}
+            </label>
+            <label class="text-[10px] text-slate-500 flex items-center space-x-1 cursor-pointer">
+              <input type="checkbox" name="null_{{ .Name }}" {{ if and .Nullable (not .HasDefault) }}checked{{ end }} class="rounded border-slate-700">
+              <span>NULL</span>
+            </label>
+          </div>
+          <input type="text" name="col_{{ .Name }}"
+            placeholder="{{ if .IsAutoIncrement }}(Auto){{ else if .HasDefault }}{{ .DefaultValue }}{{ else }}{{ .DataType }}{{ end }}"
+            oninput="var cb = this.parentElement.querySelector('[type=checkbox]'); if(cb && this.value !== '') cb.checked = false;"
+            class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+        </div>
+        {{ end }}
+      </div>
+    </form>
+  </div>
+  {{ end }}
+
+  <!-- Dense Spreadsheet Data Grid -->
+  <div class="flex-1 overflow-auto min-h-0">
+    <table class="heidi-grid-table">
+      <thead>
+        <tr>
+          <th class="w-8 text-center">
+            <input type="checkbox" onchange="HeidiWorkspace.toggleSelectAllRows(this)" class="rounded border-slate-600">
+          </th>
+          {{ range .Grid.Columns }}
+          {{ $nextDir := "ASC" }}
+          {{ if and (eq $.Grid.SortColumn .Name) (eq $.Grid.SortDir "ASC") }}
+            {{ $nextDir = "DESC" }}
+          {{ end }}
+          <th>
+            <div class="flex items-center justify-between space-x-2">
+              <button type="button"
+                hx-get="/workspace/{{ $.Session.ID }}/table/data?db={{ urlQuery $.ActiveDB }}&schema={{ urlQuery $.ActiveSchema }}&table={{ urlQuery $.Table }}&page={{ $.Grid.Page }}&page_size={{ $.Grid.PageSize }}&where={{ urlQuery $.Grid.WhereFilter }}&sort={{ urlQuery .Name }}&dir={{ $nextDir }}"
+                hx-target="#workspace-tab-content"
+                class="flex items-center space-x-1 hover:text-emerald-300">
+                {{ if .IsPrimaryKey }}<span class="text-amber-400" title="Primary Key">🔑</span>{{ end }}
+                <span>{{ .Name }}</span>
+                {{ if eq $.Grid.SortColumn .Name }}
+                  <span class="text-emerald-400">{{ if eq $.Grid.SortDir "DESC" }}▼{{ else }}▲{{ end }}</span>
+                {{ end }}
+              </button>
+              <span class="text-[10px] font-normal font-mono text-slate-500">{{ .DataType }}</span>
+            </div>
+          </th>
+          {{ end }}
+          <th class="w-16 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range $rowIdx, $row := .Grid.Rows }}
+        {{ $rowMap := index $.Grid.RowMaps $rowIdx }}
+        {{ $pkJSON := buildPKJSON $.Grid.PrimaryKeys $rowMap }}
+        <tr>
+          <td class="text-center">
+            {{ if ne $pkJSON "{}" }}
+            <input type="checkbox" value="{{ $pkJSON }}" onchange="HeidiWorkspace.onRowCheckboxChange(this)" class="grid-row-checkbox rounded border-slate-700">
+            {{ else }}
+            <span class="text-slate-600">·</span>
+            {{ end }}
+          </td>
+
+          {{ range $colIdx, $cell := $row }}
+          {{ $colDef := index $.Grid.Columns $colIdx }}
+          <td
+            ondblclick="HeidiWorkspace.startInlineEdit(this)"
+            data-conn-id="{{ $.Session.ID }}"
+            data-db="{{ $.ActiveDB }}"
+            data-schema="{{ $.ActiveSchema }}"
+            data-table="{{ $.Table }}"
+            data-column="{{ $colDef.Name }}"
+            data-pk="{{ $pkJSON }}"
+            data-raw-value="{{ if not $cell.IsNull }}{{ $cell.Value }}{{ end }}"
+            data-is-null="{{ if $cell.IsNull }}true{{ else }}false{{ end }}"
+            data-readonly="{{ if $.Session.IsReadOnly }}true{{ else }}false{{ end }}"
+            title="Double-click to inline edit ({{ $colDef.Name }})"
+            class="cursor-pointer group relative">
+            {{ if $cell.IsNull }}
+              <span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-500 italic text-[10px]">NULL</span>
+            {{ else if $cell.IsBlob }}
+              <span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px]">{{ $cell.Value }}</span>
+            {{ else if $cell.IsJSON }}
+              <span class="text-sky-300">{{ $cell.Value }}</span>
+            {{ else if $colDef.IsPrimaryKey }}
+              <span class="text-amber-300 font-semibold">{{ $cell.Value }}</span>
+            {{ else }}
+              <span class="text-slate-200">{{ $cell.Value }}</span>
+            {{ end }}
+
+            <!-- Hover Quick Filter & Popup Editor Buttons -->
+            <span class="hidden group-hover:inline-flex items-center space-x-1 absolute right-1 top-1 bg-slate-900/95 border border-slate-700 rounded px-1 py-0.5">
+              <button type="button"
+                onclick="event.stopPropagation(); HeidiWorkspace.filterByCell('{{ $colDef.Name }}', '{{ $cell.Value }}', '{{ if $cell.IsNull }}true{{ else }}false{{ end }}')"
+                class="text-[10px] text-slate-400 hover:text-emerald-300" title="Filter by this value">
+                🔍
+              </button>
+              {{ if and (ne $pkJSON "{}") (not $.Session.IsReadOnly) }}
+              <button type="button"
+                hx-get="/workspace/{{ $.Session.ID }}/table/data/cell-modal?db={{ urlQuery $.ActiveDB }}&schema={{ urlQuery $.ActiveSchema }}&table={{ urlQuery $.Table }}&column={{ urlQuery $colDef.Name }}&pk_json={{ urlQuery $pkJSON }}&value={{ urlQuery $cell.Value }}&is_null={{ if $cell.IsNull }}true{{ else }}false{{ end }}"
+                hx-target="#global-modal-container"
+                onclick="event.stopPropagation()"
+                class="text-[10px] text-slate-400 hover:text-sky-300" title="Open Full Text/JSON Editor">
+                ✎
+              </button>
+              {{ end }}
+            </span>
+          </td>
+          {{ end }}
+
+          <td class="text-right">
+            {{ if and (ne $pkJSON "{}") (not $.Session.IsReadOnly) }}
+            <button type="button"
+              hx-post="/workspace/{{ $.Session.ID }}/table/data/delete"
+              hx-vals='{"database":"{{ $.ActiveDB }}","schema":"{{ $.ActiveSchema }}","table":"{{ $.Table }}","pks_json":{{ json $pkJSON }}}'
+              hx-confirm="Delete this row?"
+              hx-target="#workspace-tab-content"
+              class="text-rose-400 hover:text-rose-300 text-[11px] px-1"
+              title="Delete Row">
+              🗑
+            </button>
+            {{ end }}
+          </td>
+        </tr>
+        {{ else }}
+        <tr>
+          <td colspan="{{ add (len .Grid.Columns) 2 }}" class="text-center py-8 text-slate-500">
+            No rows returned for <code class="text-slate-300">{{ .Table }}</code>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Bottom Pagination & Query Status Bar -->
+  <div class="h-auto sm:h-10 py-2 sm:py-0 bg-slate-900 border-t border-slate-800 px-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 text-xs shrink-0 select-none overflow-x-auto no-scrollbar">
+    <div class="flex items-center space-x-2 sm:space-x-3 text-slate-400 overflow-x-auto no-scrollbar whitespace-nowrap">
+      <span>Rows: <strong class="font-mono text-slate-100">{{ .Grid.TotalRows }}</strong></span>
+      <span>•</span>
+      <span>Page <strong class="font-mono text-emerald-400">{{ .Grid.Page }}</strong>/<strong class="font-mono text-slate-200">{{ .Grid.TotalPages }}</strong></span>
+      <span>•</span>
+      <span><strong class="font-mono text-slate-200">{{ .Grid.DurationMs }}ms</strong></span>
+      <span class="hidden md:inline text-[11px] text-slate-500">💡 Double-click any cell to edit</span>
+    </div>
+
+    <!-- Pagination Buttons -->
+    <div class="flex items-center space-x-1.5 shrink-0 justify-between sm:justify-end">
+      <select onchange="htmx.ajax('GET', '/workspace/{{ .Session.ID }}/table/data?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}&sort={{ urlQuery .Grid.SortColumn }}&dir={{ .Grid.SortDir }}&page=1&page_size=' + this.value, {target:'#workspace-tab-content'})"
+        class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs font-mono text-slate-200">
+        <option value="50" {{ if eq .Grid.PageSize 50 }}selected{{ end }}>50 / page</option>
+        <option value="100" {{ if eq .Grid.PageSize 100 }}selected{{ end }}>100 / page</option>
+        <option value="250" {{ if eq .Grid.PageSize 250 }}selected{{ end }}>250 / page</option>
+        <option value="500" {{ if eq .Grid.PageSize 500 }}selected{{ end }}>500 / page</option>
+      </select>
+
+      {{ if gt .Grid.Page 1 }}
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/table/data?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}&sort={{ urlQuery .Grid.SortColumn }}&dir={{ .Grid.SortDir }}&page=1&page_size={{ .Grid.PageSize }}"
+        hx-target="#workspace-tab-content"
+        class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        « First
+      </button>
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/table/data?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}&sort={{ urlQuery .Grid.SortColumn }}&dir={{ .Grid.SortDir }}&page={{ sub .Grid.Page 1 }}&page_size={{ .Grid.PageSize }}"
+        hx-target="#workspace-tab-content"
+        class="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        ‹ Prev
+      </button>
+      {{ end }}
+
+      {{ if lt .Grid.Page .Grid.TotalPages }}
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/table/data?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}&sort={{ urlQuery .Grid.SortColumn }}&dir={{ .Grid.SortDir }}&page={{ add .Grid.Page 1 }}&page_size={{ .Grid.PageSize }}"
+        hx-target="#workspace-tab-content"
+        class="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        Next ›
+      </button>
+      <button type="button"
+        hx-get="/workspace/{{ .Session.ID }}/table/data?db={{ urlQuery .ActiveDB }}&schema={{ urlQuery .ActiveSchema }}&table={{ urlQuery .Table }}&where={{ urlQuery .Grid.WhereFilter }}&sort={{ urlQuery .Grid.SortColumn }}&dir={{ .Grid.SortDir }}&page={{ .Grid.TotalPages }}&page_size={{ .Grid.PageSize }}"
+        hx-target="#workspace-tab-content"
+        class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        Last »
+      </button>
+      {{ end }}
+    </div>
+  </div>
+</div>
+{{ end }}

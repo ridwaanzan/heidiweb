@@ -1,0 +1,149 @@
+{{ define "sidebar_tree.tmpl" }}
+<div class="p-2.5 border-b border-slate-800 space-y-2 bg-slate-900">
+  <!-- Database Selector & Mobile Close -->
+  <div class="flex items-center space-x-1.5">
+    <select onchange="htmx.ajax('GET', '/workspace/{{ .Session.ID }}/tree?db=' + encodeURIComponent(this.value), {target:'#workspace-sidebar'}); htmx.ajax('GET', '/workspace/{{ .Session.ID }}/database?db=' + encodeURIComponent(this.value), {target:'#workspace-tab-content'}); HeidiWorkspace.setActiveTabButton('database');"
+      class="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-emerald-300 focus:border-emerald-500 focus:outline-none">
+      {{ range .Databases }}
+      <option value="{{ .Name }}" {{ if eq .Name $.ActiveDB }}selected{{ end }}>
+        🗄 {{ .Name }} ({{ .TableCount }})
+      </option>
+      {{ end }}
+    </select>
+    <button type="button"
+            onclick="HeidiUI.toggleWorkspaceSidebar(false)"
+            class="md:hidden p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white border border-slate-700 text-xs shrink-0"
+            title="Tutup Panel Tabel">
+      ✕
+    </button>
+  </div>
+
+  <!-- Schema Selector (When multiple schemas exist, e.g. PostgreSQL / Oracle) -->
+  {{ if and .DBBundle (gt (len .DBBundle.Schemas) 1) }}
+  <div>
+    <select onchange="htmx.ajax('GET', '/workspace/{{ .Session.ID }}/tree?db={{ urlQuery .ActiveDB }}&schema=' + encodeURIComponent(this.value), {target:'#workspace-sidebar'}); htmx.ajax('GET', '/workspace/{{ .Session.ID }}/database?db={{ urlQuery .ActiveDB }}&schema=' + encodeURIComponent(this.value), {target:'#workspace-tab-content'});"
+      class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-sky-300">
+      {{ range .DBBundle.Schemas }}
+      <option value="{{ . }}" {{ if eq . $.ActiveSchema }}selected{{ end }}>Schema: {{ . }}</option>
+      {{ end }}
+    </select>
+  </div>
+  {{ end }}
+
+  <!-- Quick Table/Collection Filter -->
+  <div>
+    <input type="text" placeholder="Filter tables / objects..."
+      oninput="var q = this.value.toLowerCase(); document.querySelectorAll('.tree-object-item').forEach(function(el){ el.style.display = el.getAttribute('data-name').toLowerCase().indexOf(q) !== -1 ? '' : 'none'; });"
+      class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none">
+  </div>
+</div>
+
+<!-- Tree Nodes List -->
+<div class="flex-1 overflow-y-auto p-2 space-y-3 text-xs">
+  {{ if .DBBundle }}
+    {{ if .DBBundle.IsMongo }}
+      <!-- MongoDB Collections -->
+      <div>
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300 flex items-center justify-between">
+          <span>📦 Collections ({{ len .DBBundle.Collections }})</span>
+        </div>
+        <div class="mt-0.5 space-y-0.5">
+          {{ range .DBBundle.Collections }}
+          <button type="button" data-name="{{ .Name }}"
+            onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveDB }}', '{{ .Name }}', true, 'data')"
+            class="tree-object-item w-full text-left px-2.5 py-1.5 rounded hover:bg-slate-800/80 flex items-center justify-between group">
+            <span class="font-mono text-slate-200 group-hover:text-purple-300 truncate">📄 {{ .Name }}</span>
+            <span class="text-[10px] font-mono text-slate-500 ml-2 shrink-0">{{ .DocumentCount }}</span>
+          </button>
+          {{ else }}
+          <div class="px-2.5 py-2 text-slate-500 italic">No collections in database</div>
+          {{ end }}
+        </div>
+      </div>
+    {{ else }}
+      <!-- Relational Tables -->
+      <div>
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center justify-between">
+          <span>📋 Tables ({{ len .DBBundle.Tables }})</span>
+          <span class="text-[10px] font-mono text-slate-500">{{ formatBytes .DBBundle.TotalBytes }}</span>
+        </div>
+        <div class="mt-0.5 space-y-0.5">
+          {{ range .DBBundle.Tables }}
+          <div data-name="{{ .Name }}" class="tree-object-item flex items-center justify-between rounded hover:bg-slate-800/80 px-2 py-1 group">
+            <button type="button"
+              onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'data')"
+              class="flex-1 text-left font-mono text-slate-200 group-hover:text-emerald-300 truncate"
+              title="Browse Data: {{ .Name }}">
+              ▦ {{ .Name }}
+            </button>
+            <div class="flex items-center space-x-1.5 shrink-0 ml-1">
+              <span class="text-[10px] font-mono text-slate-500">{{ .RowCount }}</span>
+              <button type="button"
+                onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'structure')"
+                class="opacity-60 group-hover:opacity-100 text-[10px] px-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300"
+                title="Inspect / Alter Table Structure">
+                🔧
+              </button>
+            </div>
+          </div>
+          {{ else }}
+          <div class="px-2.5 py-2 text-slate-500 italic">No tables found</div>
+          {{ end }}
+        </div>
+      </div>
+
+      <!-- Views -->
+      {{ if gt (len .DBBundle.Views) 0 }}
+      <div>
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-sky-400">
+          👁 Views ({{ len .DBBundle.Views }})
+        </div>
+        <div class="mt-0.5 space-y-0.5">
+          {{ range .DBBundle.Views }}
+          <button type="button" data-name="{{ .Name }}"
+            onclick="HeidiWorkspace.openObject('{{ $.Session.ID }}', '{{ $.ActiveDB }}', '{{ $.ActiveSchema }}', '{{ .Name }}', false, 'data')"
+            class="tree-object-item w-full text-left px-2.5 py-1 rounded hover:bg-slate-800/80 font-mono text-slate-300 hover:text-sky-300 truncate block">
+            👁 {{ .Name }}
+          </button>
+          {{ end }}
+        </div>
+      </div>
+      {{ end }}
+
+      <!-- Stored Procedures / Functions -->
+      {{ if gt (len .DBBundle.Routines) 0 }}
+      <div>
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+          ⚙ Routines ({{ len .DBBundle.Routines }})
+        </div>
+        <div class="mt-0.5 space-y-0.5">
+          {{ range .DBBundle.Routines }}
+          <div data-name="{{ .Name }}" class="tree-object-item px-2.5 py-1 font-mono text-slate-300 truncate flex items-center justify-between">
+            <span class="truncate">ƒ {{ .Name }}</span>
+            <span class="text-[10px] text-slate-500">{{ .Type }}</span>
+          </div>
+          {{ end }}
+        </div>
+      </div>
+      {{ end }}
+
+      <!-- Triggers -->
+      {{ if gt (len .DBBundle.Triggers) 0 }}
+      <div>
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-rose-400">
+          ⚡ Triggers ({{ len .DBBundle.Triggers }})
+        </div>
+        <div class="mt-0.5 space-y-0.5">
+          {{ range .DBBundle.Triggers }}
+          <div data-name="{{ .Name }}" class="tree-object-item px-2.5 py-1 font-mono text-slate-300 truncate flex items-center justify-between" title="{{ .Timing }} {{ .Event }} ON {{ .TableName }}">
+            <span class="truncate">⚡ {{ .Name }}</span>
+            <span class="text-[10px] text-slate-500">{{ .Timing }} {{ .Event }}</span>
+          </div>
+          {{ end }}
+        </div>
+      </div>
+      {{ end }}
+    {{ end }}
+  {{ end }}
+</div>
+{{ end }}

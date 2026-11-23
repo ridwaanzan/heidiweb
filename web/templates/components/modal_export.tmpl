@@ -1,0 +1,150 @@
+{{ define "modal_export.tmpl" }}
+<div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" data-subtab-container>
+  <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[94vh] sm:max-h-[90vh] mobile-bottom-sheet">
+    <div class="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h3 class="text-xs sm:text-sm font-semibold text-slate-100">⇅ Data Export & Import Wizard</h3>
+        <p class="text-[11px] text-slate-400">Session: <span class="text-emerald-400">{{ .Session.Name }}</span> ({{ dbLabel .Session.DBType }})</p>
+      </div>
+      <button type="button" onclick="document.getElementById('global-modal-container').innerHTML=''" class="text-slate-400 hover:text-white text-sm px-2">✕</button>
+    </div>
+
+    <!-- Sub-Tabs: Export vs Import (Horizontally scrollable on mobile) -->
+    <div class="flex border-b border-slate-800 px-4 sm:px-5 pt-2 space-x-2 text-xs overflow-x-auto no-scrollbar whitespace-nowrap">
+      <button type="button" data-subtab-btn="exp" onclick="HeidiUI.switchSubTab('exp', 'export', this)"
+        class="px-3.5 sm:px-4 py-2 font-medium border-b-2 border-emerald-500 text-emerald-400 bg-slate-800/80 rounded-t shrink-0">
+        ⬇ Export Table
+      </button>
+      <button type="button" data-subtab-btn="exp" onclick="HeidiUI.switchSubTab('exp', 'import', this)"
+        class="px-3.5 sm:px-4 py-2 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t shrink-0">
+        ⬆ Import File
+      </button>
+    </div>
+
+    <!-- EXPORT PANEL -->
+    <form data-subtab-panel="exp" data-subtab-id="export" method="GET" action="/workspace/{{ .Session.ID }}/export/download" target="_blank" class="p-4 sm:p-5 space-y-4 overflow-y-auto">
+      <input type="hidden" name="db" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Target Table / Collection *</label>
+          <select name="table" required class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-100">
+            {{ if .Table }}
+            <option value="{{ .Table }}" selected>{{ .Table }}</option>
+            {{ end }}
+            {{ if .DBBundle }}
+              {{ range .DBBundle.Tables }}
+              <option value="{{ .Name }}" {{ if eq .Name $.Table }}selected{{ end }}>{{ .Name }} ({{ .RowCount }} rows)</option>
+              {{ end }}
+              {{ range .DBBundle.Collections }}
+              <option value="{{ .Name }}" {{ if eq .Name $.Table }}selected{{ end }}>{{ .Name }} ({{ .DocumentCount }} docs)</option>
+              {{ end }}
+            {{ end }}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Export Format *</label>
+          <select name="format" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs text-slate-100">
+            {{ if ne .Session.DBType "mongodb" }}
+            <option value="sql">SQL Dump (.sql — CREATE + INSERT)</option>
+            {{ end }}
+            <option value="csv">CSV Spreadsheet (.csv)</option>
+            <option value="json">JSON Array (.json)</option>
+            <option value="markdown">Markdown Table (.md)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Optional Filter (WHERE / JSON)</label>
+          <input type="text" name="where" value="{{ .WhereFilter }}" placeholder="status = 'PAID' or {}"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Max Rows Limit</label>
+          <input type="number" name="max_rows" value="10000" min="1" max="100000"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+      </div>
+
+      {{ if ne .Session.DBType "mongodb" }}
+      <div class="flex items-center space-x-6 pt-1">
+        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" name="include_ddl" value="true" checked class="rounded border-slate-600">
+          <span>Include <code class="text-emerald-300">CREATE TABLE</code> DDL</span>
+        </label>
+        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" name="include_data" value="true" checked class="rounded border-slate-600">
+          <span>Include <code class="text-emerald-300">INSERT INTO</code> Data Rows</span>
+        </label>
+      </div>
+      {{ end }}
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button type="button" onclick="document.getElementById('global-modal-container').innerHTML=''"
+          class="px-3.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">
+          Close
+        </button>
+        <button type="submit"
+          class="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+          ⬇ Download Export File
+        </button>
+      </div>
+    </form>
+
+    <!-- IMPORT PANEL -->
+    <form data-subtab-panel="exp" data-subtab-id="import"
+      hx-post="/workspace/{{ .Session.ID }}/export/import"
+      hx-target="#toast-container"
+      enctype="multipart/form-data"
+      class="hidden p-5 space-y-4">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="schema" value="{{ .ActiveSchema }}">
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Target Table / Collection (For CSV/JSON)</label>
+          <input type="text" name="table" value="{{ .Table }}" placeholder="products"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Payload Format</label>
+          <select name="format" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-100">
+            {{ if ne .Session.DBType "mongodb" }}
+            <option value="sql">SQL Batch Script (.sql)</option>
+            <option value="csv">CSV with Header Row (.csv)</option>
+            {{ end }}
+            <option value="json">JSON Array of Objects (.json)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Upload File (.sql, .csv, .json)</label>
+        <input type="file" name="import_file" accept=".sql,.csv,.json"
+          class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-slate-800 file:text-emerald-300 hover:file:bg-slate-700">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Or Paste SQL / CSV / JSON Content Directly</label>
+        <textarea name="raw_payload" rows="5" placeholder="Paste SQL statements, CSV rows, or JSON array here..."
+          class="w-full bg-slate-950 border border-slate-700 rounded p-2.5 text-xs font-mono text-slate-100"></textarea>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button type="button" onclick="document.getElementById('global-modal-container').innerHTML=''"
+          class="px-3.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">
+          Close
+        </button>
+        <button type="submit" {{ if .Session.IsReadOnly }}disabled{{ end }}
+          class="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold">
+          ⬆ Execute Import
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}

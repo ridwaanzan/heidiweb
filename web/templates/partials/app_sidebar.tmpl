@@ -1,0 +1,158 @@
+{{ define "app_sidebar" }}
+<!-- Mobile Backdrop Overlay -->
+<div id="app-sidebar-backdrop"
+     onclick="HeidiUI.toggleAppSidebar(false)"
+     class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden transition-opacity"></div>
+
+<!-- Sidebar Component (Off-canvas on mobile, static on desktop) -->
+<aside id="app-sidebar"
+       class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 select-none transition-transform duration-300 ease-in-out -translate-x-full md:relative md:translate-x-0 md:w-64 md:z-30 shadow-2xl md:shadow-none">
+  <!-- Brand / Header -->
+  <div class="h-16 px-5 border-b border-slate-800 flex items-center justify-between shrink-0">
+    <a href="/" class="flex items-center space-x-3 group">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-mono text-sm font-bold text-emerald-400 shadow-sm shadow-emerald-950 group-hover:scale-105 transition-transform">
+        HW
+      </div>
+      <div>
+        <div class="text-sm font-bold text-slate-100 tracking-tight leading-tight flex items-center space-x-1.5">
+          <span>HeidiWeb</span>
+          <span class="px-1.5 py-0.5 text-[9px] rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-mono">v1.0</span>
+        </div>
+        <div class="text-[10px] text-slate-400 leading-tight mt-0.5">{{ t $.Lang "brand.subtitle" }}</div>
+      </div>
+    </a>
+
+    <!-- Mobile Close Drawer Button -->
+    <button type="button"
+            onclick="HeidiUI.toggleAppSidebar(false)"
+            class="md:hidden p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white border border-slate-700 text-xs transition-colors"
+            title="{{ t $.Lang "common.close" }}">
+      ✕
+    </button>
+  </div>
+
+  <!-- Navigation Links -->
+  <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+
+    <!-- Group: Database -->
+    <div>
+      <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        {{ t $.Lang "nav.db_and_sessions" }}
+      </div>
+      <nav class="space-y-1">
+        <a href="/"
+           class="w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors {{ if eq .ActiveNav "sessions" }}bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent{{ end }}">
+          <span class="text-base">🗄️</span>
+          <span>{{ t $.Lang "nav.connections" }}</span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Group: Access Control & RBAC (Visible to SuperAdmin & DBA) -->
+    {{ if .CurrentUser }}
+      {{ if or .CurrentUser.IsSuperAdmin (hasRole .CurrentUser.Roles "role_dba") (hasRole .CurrentUser.Roles "role_superadmin") }}
+      <div>
+        <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-purple-400/80 flex items-center space-x-1">
+          <span>{{ t $.Lang "nav.access_control" }}</span>
+        </div>
+        <nav class="space-y-1">
+          <a href="/admin/users"
+             class="w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors {{ if eq .ActiveNav "users" }}bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent{{ end }}">
+            <span class="text-base">👥</span>
+            <span>{{ t $.Lang "nav.user_manager" }}</span>
+          </a>
+
+          <a href="/admin/roles"
+             class="w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors {{ if eq .ActiveNav "roles" }}bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent{{ end }}">
+            <span class="text-base">🛡️</span>
+            <span>{{ t $.Lang "nav.roles_permissions" }}</span>
+          </a>
+
+          <a href="/admin/access-rights"
+             class="w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors {{ if eq .ActiveNav "access" }}bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent{{ end }}">
+            <span class="text-base">🔑</span>
+            <span>{{ t $.Lang "nav.connection_acl" }}</span>
+          </a>
+
+          <a href="/admin/audit-logs"
+             class="w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors {{ if eq .ActiveNav "audit" }}bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm{{ else }}text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent{{ end }}">
+            <span class="text-base">📜</span>
+            <span>{{ t $.Lang "nav.audit_logs" }}</span>
+          </a>
+        </nav>
+      </div>
+      {{ end }}
+    {{ end }}
+
+  </div>
+
+  <!-- Sidebar Footer: Language Selector, Theme Toggle & User Info -->
+  <div class="p-3 border-t border-slate-800 space-y-2 shrink-0 bg-slate-950/40">
+    <!-- Language Switcher Dropdown -->
+    <div class="relative" id="lang-selector-wrapper">
+      <button type="button"
+              onclick="HeidiUI.toggleDropdown('sidebar-lang-menu')"
+              class="w-full px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs transition-colors flex items-center justify-between">
+        <span class="flex items-center space-x-2">
+          <span>{{ langFlag $.Lang }}</span>
+          <span>{{ langName $.Lang }}</span>
+        </span>
+        <span class="text-[10px] text-slate-400">▼</span>
+      </button>
+
+      <div id="sidebar-lang-menu"
+           class="hidden absolute bottom-full left-0 right-0 mb-1 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1 z-50 text-xs animate-in fade-in duration-100">
+        <div class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800">
+          {{ t $.Lang "common.language" }}
+        </div>
+        {{ range supportedLangs }}
+        <a href="/set-lang?lang={{ .Code }}"
+           class="flex items-center justify-between px-3 py-2 hover:bg-slate-800 text-slate-200 transition-colors {{ if eq $.Lang .Code }}text-emerald-400 font-semibold bg-emerald-500/10{{ end }}">
+          <span class="flex items-center space-x-2">
+            <span>{{ .Flag }}</span>
+            <span>{{ .Name }}</span>
+          </span>
+          {{ if eq $.Lang .Code }}
+          <span class="text-emerald-400 text-xs">✔</span>
+          {{ end }}
+        </a>
+        {{ end }}
+      </div>
+    </div>
+
+    <!-- Theme Toggle -->
+    <button type="button" onclick="HeidiWorkspace.toggleTheme()"
+      class="w-full px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs transition-colors flex items-center justify-between">
+      <span class="flex items-center space-x-2">
+        <span>◐</span>
+        <span>{{ t $.Lang "nav.toggle_theme" }}</span>
+      </span>
+      <span class="text-[10px] text-slate-400 font-mono">Dark/Light</span>
+    </button>
+
+    {{ if .CurrentUser }}
+    <div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 flex items-center justify-between">
+      <div class="flex items-center space-x-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-bold flex items-center justify-center text-xs uppercase font-mono shrink-0">
+          {{ if .CurrentUser.Username }}{{ slice .CurrentUser.Username 0 1 }}{{ else }}U{{ end }}
+        </div>
+        <div class="min-w-0">
+          <div class="font-medium text-slate-100 text-xs leading-none truncate">{{ if .CurrentUser.FullName }}{{ .CurrentUser.FullName }}{{ else }}{{ .CurrentUser.Username }}{{ end }}</div>
+          <div class="text-[10px] text-emerald-400 leading-none mt-1 truncate">
+            {{ if .CurrentUser.IsSuperAdmin }}{{ t $.Lang "admin.superadmin_badge" }}{{ else }}User{{ end }}
+          </div>
+        </div>
+      </div>
+      <a href="/logout"
+         aria-label="Logout"
+         title="{{ t $.Lang "nav.logout" }}"
+         class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-800/50 text-xs transition-colors shrink-0"
+         onclick="return confirm('{{ t $.Lang "nav.logout_confirm" }}')">
+        <span class="sr-only">Logout</span>
+        <span>🚪</span>
+      </a>
+    </div>
+    {{ end }}
+  </div>
+</aside>
+{{ end }}

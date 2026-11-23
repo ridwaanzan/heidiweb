@@ -1,0 +1,312 @@
+{{ define "tab_mongo_data.tmpl" }}
+<div class="h-full flex flex-col bg-slate-950" data-subtab-container>
+  <!-- Top MongoDB Filter / Query Bar -->
+  <div class="p-2.5 bg-slate-900 border-b border-slate-800 space-y-2 shrink-0">
+    <form hx-get="/workspace/{{ .Session.ID }}/mongo/collection" hx-target="#workspace-tab-content"
+      class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+      <input type="hidden" name="db" value="{{ .ActiveDB }}">
+      <input type="hidden" name="collection" value="{{ .Collection }}">
+      <input type="hidden" name="view_mode" value="{{ defaultStr .ViewMode "table" }}">
+
+      <div class="md:col-span-5 flex items-center space-x-1.5">
+        <span class="px-2 py-1 rounded bg-purple-950/80 text-purple-300 border border-purple-700/60 font-mono text-xs font-semibold">Filter</span>
+        <input type="text" name="filter" value="{{ .Result.FilterJSON }}" placeholder='{ "status": "ACTIVE" }'
+          class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs font-mono text-slate-100">
+      </div>
+
+      <div class="md:col-span-3 flex items-center space-x-1.5">
+        <span class="px-2 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono text-xs">Sort</span>
+        <input type="text" name="sort" value="{{ defaultStr .Result.SortJSON "{ \"_id\": -1 }" }}" placeholder='{ "_id": -1 }'
+          class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs font-mono text-slate-100">
+      </div>
+
+      <div class="md:col-span-4 flex items-center justify-end space-x-1.5">
+        <button type="submit" class="px-3 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+          Find Docs
+        </button>
+
+        {{ if not .Session.IsReadOnly }}
+        <button type="button" onclick="HeidiUI.toggleModal('mongo-insert-doc-drawer')"
+          class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+          + Insert JSON
+        </button>
+        {{ end }}
+
+        <button type="button"
+          hx-get="/workspace/{{ .Session.ID }}/export/modal?db={{ urlQuery .ActiveDB }}&table={{ urlQuery .Collection }}"
+          hx-target="#global-modal-container"
+          class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">
+          ⇅ Export
+        </button>
+      </div>
+    </form>
+
+    <!-- Sub-Tabs: Table Grid View | JSON Document View | Dynamic Schema Sampler | Indexes | Aggregation Pipeline -->
+    <div class="flex border-t border-slate-800 pt-2 space-x-1 text-xs">
+      <button type="button" data-subtab-btn="mongo" onclick="HeidiUI.switchSubTab('mongo', 'table', this)"
+        class="px-3 py-1.5 font-medium border-b-2 {{ if or (eq .ViewMode "table") (eq .ViewMode "") }}border-emerald-500 text-emerald-400 bg-slate-800/80{{ else }}border-transparent text-slate-400{{ end }} rounded-t">
+        ▦ Table / Grid View ({{ len .Result.Documents }})
+      </button>
+      <button type="button" data-subtab-btn="mongo" onclick="HeidiUI.switchSubTab('mongo', 'json', this)"
+        class="px-3 py-1.5 font-medium border-b-2 {{ if eq .ViewMode "json" }}border-emerald-500 text-emerald-400 bg-slate-800/80{{ else }}border-transparent text-slate-400{{ end }} rounded-t">
+        { } JSON Tree View
+      </button>
+      <button type="button" data-subtab-btn="mongo" onclick="HeidiUI.switchSubTab('mongo', 'schema', this)"
+        class="px-3 py-1.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+        🔬 Dynamic Schema Analyzer ({{ len .Result.InferredSchema }})
+      </button>
+      <button type="button" data-subtab-btn="mongo" onclick="HeidiUI.switchSubTab('mongo', 'indexes', this)"
+        class="px-3 py-1.5 font-medium border-b-2 {{ if eq .ViewMode "indexes" }}border-emerald-500 text-emerald-400 bg-slate-800/80{{ else }}border-transparent text-slate-400{{ end }} rounded-t">
+        ⚡ Indexes ({{ len .Indexes }})
+      </button>
+      <button type="button" data-subtab-btn="mongo" onclick="HeidiUI.switchSubTab('mongo', 'aggregate', this)"
+        class="px-3 py-1.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t">
+        ⚙ Aggregation Pipeline
+      </button>
+    </div>
+  </div>
+
+  {{ if .FlashError }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-rose-950/90 border border-rose-700 text-rose-200 text-xs font-mono">{{ .FlashError }}</div>
+  {{ end }}
+  {{ if .FlashMessage }}
+  <div class="mx-3 mt-2 p-2.5 rounded-lg bg-emerald-950/90 border border-emerald-700 text-emerald-200 text-xs font-mono">{{ .FlashMessage }}</div>
+  {{ end }}
+
+  <!-- Insert Document Drawer -->
+  {{ if not .Session.IsReadOnly }}
+  <div id="mongo-insert-doc-drawer" class="hidden bg-slate-900 border-b border-emerald-500/40 p-3 shrink-0">
+    <form hx-post="/workspace/{{ .Session.ID }}/mongo/document/insert" hx-target="#workspace-tab-content" class="space-y-2">
+      <input type="hidden" name="database" value="{{ .ActiveDB }}">
+      <input type="hidden" name="collection" value="{{ .Collection }}">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-emerald-400">Insert New BSON/JSON Document into <code class="font-mono">{{ .Collection }}</code></span>
+        <div class="space-x-2">
+          <button type="button" onclick="HeidiUI.toggleModal('mongo-insert-doc-drawer', false)" class="px-2.5 py-1 rounded bg-slate-800 text-slate-400 text-xs">Cancel</button>
+          <button type="submit" class="px-3.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">✔ Insert Document</button>
+        </div>
+      </div>
+      <textarea name="doc_json" rows="5"
+        class="w-full bg-slate-950 border border-slate-700 rounded p-2.5 text-xs font-mono text-emerald-300">{
+  "name": "Sample Item",
+  "status": "ACTIVE",
+  "created_at": "2026-11-17T00:00:00Z"
+}</textarea>
+    </form>
+  </div>
+  {{ end }}
+
+  <!-- Main Content Area -->
+  <div class="flex-1 overflow-auto min-h-0">
+    <!-- SUB-PANEL 1: Flattened Table / Grid View -->
+    <div data-subtab-panel="mongo" data-subtab-id="table" class="{{ if and (ne .ViewMode "table") (ne .ViewMode "") }}hidden{{ end }}">
+      <table class="heidi-grid-table">
+        <thead>
+          <tr>
+            {{ range .Result.Columns }}
+            <th>
+              <span class="{{ if eq . "_id" }}text-amber-300{{ else }}text-slate-200{{ end }}">{{ . }}</span>
+            </th>
+            {{ end }}
+            <th class="w-20 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{ range .Result.Documents }}
+          {{ $doc := . }}
+          <tr>
+            {{ range $.Result.Columns }}
+            {{ $val := index $doc.Fields . }}
+            {{ $tName := index $doc.FieldTypes . }}
+            <td title="{{ $tName }}">
+              {{ if eq . "_id" }}
+                <span class="text-amber-300 font-semibold">{{ $val }}</span>
+              {{ else if eq $val "" }}
+                <span class="text-slate-600 italic">undefined</span>
+              {{ else }}
+                <span class="text-slate-200">{{ $val }}</span>
+              {{ end }}
+            </td>
+            {{ end }}
+            <td class="text-right">
+              {{ if not $.Session.IsReadOnly }}
+              <button type="button"
+                hx-post="/workspace/{{ $.Session.ID }}/mongo/document/delete"
+                hx-vals='{"database":"{{ $.ActiveDB }}","collection":"{{ $.Collection }}","id":"{{ $doc.ID }}"}'
+                hx-confirm="Delete document _id={{ $doc.ID }}?"
+                hx-target="#workspace-tab-content"
+                class="text-rose-400 hover:text-rose-300 text-xs px-1">
+                🗑
+              </button>
+              {{ end }}
+            </td>
+          </tr>
+          {{ else }}
+          <tr><td colspan="10" class="text-center py-8 text-slate-500">No documents found matching filter</td></tr>
+          {{ end }}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- SUB-PANEL 2: JSON Document Tree / Editor View -->
+    <div data-subtab-panel="mongo" data-subtab-id="json" class="{{ if ne .ViewMode "json" }}hidden{{ end }} p-4 space-y-3">
+      {{ range .Result.Documents }}
+      <form hx-post="/workspace/{{ $.Session.ID }}/mongo/document/update" hx-target="#workspace-tab-content"
+        class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+        <input type="hidden" name="database" value="{{ $.ActiveDB }}">
+        <input type="hidden" name="collection" value="{{ $.Collection }}">
+        <input type="hidden" name="id" value="{{ .ID }}">
+        <input type="hidden" name="view_mode" value="json">
+
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-mono text-amber-300 font-semibold">_id: {{ .ID }}</span>
+          {{ if not $.Session.IsReadOnly }}
+          <div class="space-x-1.5">
+            <button type="submit" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[11px]">
+              Save JSON
+            </button>
+            <button type="button"
+              hx-post="/workspace/{{ $.Session.ID }}/mongo/document/delete"
+              hx-vals='{"database":"{{ $.ActiveDB }}","collection":"{{ $.Collection }}","id":"{{ .ID }}","view_mode":"json"}'
+              hx-confirm="Delete document _id={{ .ID }}?"
+              hx-target="#workspace-tab-content"
+              class="px-2.5 py-1 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[11px]">
+              Delete
+            </button>
+          </div>
+          {{ end }}
+        </div>
+        <textarea name="doc_json" rows="6"
+          class="w-full bg-slate-950 border border-slate-800 rounded p-2.5 text-xs font-mono text-slate-200 focus:border-purple-500 focus:outline-none">{{ .PrettyJSON }}</textarea>
+      </form>
+      {{ else }}
+      <div class="text-center py-8 text-slate-500 text-xs">No documents returned</div>
+      {{ end }}
+    </div>
+
+    <!-- SUB-PANEL 3: Dynamic Schema Sampler -->
+    <div data-subtab-panel="mongo" data-subtab-id="schema" class="hidden p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-800 text-xs text-slate-300">
+          <strong>Dynamic Schema Inference</strong> — Sampled from recent documents in <code class="text-purple-300">{{ .Collection }}</code>
+        </div>
+        <table class="heidi-grid-table">
+          <thead>
+            <tr>
+              <th>Field Path</th>
+              <th>Primary BSON Type</th>
+              <th>All Observed Types</th>
+              <th>Presence Frequency</th>
+              <th>Sample Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{ range .Result.InferredSchema }}
+            <tr>
+              <td class="font-semibold {{ if eq .Path "_id" }}text-amber-300{{ else }}text-slate-100{{ end }}">{{ .Path }}</td>
+              <td class="text-purple-300">{{ .PrimaryType }}</td>
+              <td class="text-slate-400">{{ range $i, $t := .Types }}{{ if $i }}, {{ end }}{{ $t }}{{ end }}</td>
+              <td class="text-emerald-400">{{ .Frequency }}% ({{ .Count }} docs)</td>
+              <td class="text-slate-300 truncate max-w-xs">{{ .SampleValue }}</td>
+            </tr>
+            {{ else }}
+            <tr><td colspan="5" class="text-center py-6 text-slate-500">No documents available to infer schema</td></tr>
+            {{ end }}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUB-PANEL 4: MongoDB Indexes -->
+    <div data-subtab-panel="mongo" data-subtab-id="indexes" class="{{ if ne .ViewMode "indexes" }}hidden{{ end }} p-4 space-y-4">
+      {{ if not .Session.IsReadOnly }}
+      <form hx-post="/workspace/{{ .Session.ID }}/mongo/index/create" hx-target="#workspace-tab-content"
+        class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="database" value="{{ .ActiveDB }}">
+        <input type="hidden" name="collection" value="{{ .Collection }}">
+        <div class="flex-1 min-w-[220px]">
+          <label class="block text-xs text-slate-400 mb-1">Index Keys JSON *</label>
+          <input type="text" name="keys_json" required placeholder='{ "email": 1, "created_at": -1 }'
+            class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Index Name (Optional)</label>
+          <input type="text" name="index_name" placeholder="idx_email"
+            class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs font-mono text-slate-100">
+        </div>
+        <label class="flex items-center space-x-1.5 text-xs text-slate-300 py-1.5">
+          <input type="checkbox" name="unique" class="rounded border-slate-600">
+          <span>Unique</span>
+        </label>
+        <button type="submit" class="px-4 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+          + Create Index
+        </button>
+      </form>
+      {{ end }}
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <table class="heidi-grid-table">
+          <thead>
+            <tr>
+              <th>Index Name</th>
+              <th>Key Specification</th>
+              <th class="text-center">Unique</th>
+              <th class="text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{ range .Indexes }}
+            <tr>
+              <td class="text-amber-300 font-semibold">{{ .Name }}</td>
+              <td class="text-purple-300">{{ .KeySummary }}</td>
+              <td class="text-center">{{ if .Unique }}YES{{ else }}NO{{ end }}</td>
+              <td class="text-right">
+                {{ if and (ne .Name "_id_") (not $.Session.IsReadOnly) }}
+                <button type="button"
+                  hx-post="/workspace/{{ $.Session.ID }}/mongo/index/drop"
+                  hx-vals='{"database":"{{ $.ActiveDB }}","collection":"{{ $.Collection }}","index_name":"{{ .Name }}"}'
+                  hx-confirm="Drop index '{{ .Name }}'?"
+                  hx-target="#workspace-tab-content"
+                  class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[10px]">
+                  Drop
+                </button>
+                {{ end }}
+              </td>
+            </tr>
+            {{ end }}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUB-PANEL 5: Aggregation Pipeline Builder -->
+    <div data-subtab-panel="mongo" data-subtab-id="aggregate" class="hidden p-4 space-y-3">
+      <form hx-post="/workspace/{{ .Session.ID }}/mongo/aggregate" hx-target="#workspace-tab-content"
+        class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <input type="hidden" name="database" value="{{ .ActiveDB }}">
+        <input type="hidden" name="collection" value="{{ .Collection }}">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-semibold text-purple-300">⚙ MongoDB Aggregation Pipeline</h3>
+            <p class="text-[11px] text-slate-400">Enter a JSON array of pipeline stages (<code class="text-slate-200">$match</code>, <code class="text-slate-200">$group</code>, <code class="text-slate-200">$sort</code>, <code class="text-slate-200">$project</code>).</p>
+          </div>
+          <button type="submit" class="px-4 py-1.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+            ▶ Run Aggregation
+          </button>
+        </div>
+        <textarea name="pipeline_json" rows="7"
+          class="w-full bg-slate-950 border border-slate-700 rounded p-3 text-xs font-mono text-purple-200">{{ defaultStr .PipelineJSON "[\n  { \"$match\": {} },\n  { \"$limit\": 25 }\n]" }}</textarea>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom Status Bar -->
+  <div class="h-9 bg-slate-900 border-t border-slate-800 px-3 flex items-center justify-between text-xs text-slate-400 shrink-0">
+    <div>
+      Total Documents: <strong class="font-mono text-slate-100">{{ .Result.TotalDocs }}</strong> •
+      Command: <code class="font-mono text-purple-300">{{ .Result.ExecutedQuery }}</code>
+    </div>
+    <div>Duration: <strong class="font-mono text-slate-200">{{ .Result.DurationMs }} ms</strong></div>
+  </div>
+</div>
+{{ end }}

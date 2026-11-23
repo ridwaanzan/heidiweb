@@ -1,0 +1,13 @@
+{
+  "name": "heidiweb-database-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web-Based Database Manager (HeidiSQL Web Alternative) with Go Gin + .tmpl + TailwindCSS",
+  "scripts": {
+    "build:css": "tailwindcss -i ./web/static/css/input.css -o ./web/static/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./web/static/css/input.css -o ./web/static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.15"
+  }
+}

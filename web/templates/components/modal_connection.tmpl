@@ -1,0 +1,310 @@
+{{ define "modal_connection.tmpl" }}
+{{ $c := .SelectedConn }}
+<div id="connection-modal-backdrop"
+     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-150"
+     onclick="if(event.target === this) { document.getElementById('modal-container').innerHTML = ''; }">
+  
+  <div class="relative w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col h-auto max-h-[94vh] sm:max-h-[90vh] z-10 overflow-hidden mobile-bottom-sheet"
+       onclick="event.stopPropagation()">
+    
+    <form id="session-config-form" method="POST" action="/sessions/save" class="flex flex-col h-full max-h-[94vh] sm:max-h-[90vh]" data-subtab-container>
+      <input type="hidden" name="id" value="{{ $c.ID }}">
+
+      <!-- Header with Title, Engine Badge, Quick Save, and Close Button [✕] -->
+      <div class="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-800 bg-slate-900 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+          <span class="w-3.5 h-3.5 rounded-full {{ colorDotClass $c.ColorTag }} shrink-0 shadow-sm"></span>
+          <div class="min-w-0">
+            <h2 class="text-xs sm:text-base font-semibold text-slate-100 flex items-center space-x-1.5 sm:space-x-2 truncate">
+              <span class="sr-only">Edit Connection:</span>
+              <span class="truncate">{{ if $c.ID }}{{ printf (t $.Lang "modal_conn.edit_title") $c.Name }}{{ else }}{{ t $.Lang "modal_conn.new_title" }}{{ end }}</span>
+              {{ if $c.IsConnected }}
+              <span class="px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[9px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">{{ t $.Lang "common.active" }}</span>
+              {{ end }}
+            </h2>
+            <p class="text-[10px] sm:text-[11px] text-slate-400 truncate hidden xs:block">{{ t $.Lang "modal_conn.credentials_desc" }}</p>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0 ml-2">
+          <span class="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-semibold border {{ dbBadgeClass $c.DBType }}">
+            {{ dbLabel $c.DBType }}
+          </span>
+          <button type="submit" name="action" value="save"
+                  class="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm flex items-center space-x-1 transition-colors">
+            <span>💾</span>
+            <span class="hidden sm:inline">{{ t $.Lang "common.save" }}</span>
+          </button>
+          <button type="button"
+                  onclick="document.getElementById('modal-container').innerHTML = '';"
+                  class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold transition-colors"
+                  title="{{ t $.Lang "common.close" }}">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs Navigation Bar (Settings | SSH Tunnel | SSL/TLS | Advanced) -->
+      <div class="px-3 sm:px-5 pt-2 sm:pt-2.5 bg-slate-900/90 border-b border-slate-800 flex space-x-1.5 sm:space-x-2 text-xs shrink-0 z-10 overflow-x-auto no-scrollbar touch-scroll whitespace-nowrap">
+        <button type="button" data-subtab-btn="conn" onclick="HeidiUI.switchSubTab('conn', 'settings', this)"
+          class="px-3 py-1.5 font-medium border-b-2 border-emerald-500 text-emerald-400 bg-slate-800/80 rounded-t-lg transition-colors shrink-0">
+          ⚙️ {{ t $.Lang "modal_conn.tab_settings" }}
+        </button>
+        <button type="button" data-subtab-btn="conn" onclick="HeidiUI.switchSubTab('conn', 'ssh', this)"
+          class="px-3 py-1.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t-lg transition-colors shrink-0">
+          🔒 {{ t $.Lang "modal_conn.tab_ssh" }} {{ if $c.SSHConfig.Enabled }}<span class="ml-1 text-emerald-400">●</span>{{ end }}
+        </button>
+        <button type="button" data-subtab-btn="conn" onclick="HeidiUI.switchSubTab('conn', 'ssl', this)"
+          class="px-3 py-1.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t-lg transition-colors shrink-0">
+          🛡️ {{ t $.Lang "modal_conn.tab_ssl" }} {{ if $c.SSLConfig.Enabled }}<span class="ml-1 text-emerald-400">●</span>{{ end }}
+        </button>
+        <button type="button" data-subtab-btn="conn" onclick="HeidiUI.switchSubTab('conn', 'advanced', this)"
+          class="px-3 py-1.5 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 rounded-t-lg transition-colors shrink-0">
+          ⚡ {{ t $.Lang "modal_conn.tab_advanced" }}
+        </button>
+      </div>
+
+      <!-- Scrollable Modal Body (Guaranteed to scroll inside modal) -->
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+
+        <!-- SUB-TAB 1: Main Settings -->
+        <div data-subtab-panel="conn" data-subtab-id="settings" class="space-y-4 pt-1">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.session_name" }}</label>
+              <input type="text" name="name" value="{{ $c.Name }}" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.folder_group" }}</label>
+              <input type="text" name="group_name" value="{{ defaultStr $c.GroupName "Local Development" }}"
+                placeholder="Local Development"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.color_tag" }}</label>
+              <select name="color_tag" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none">
+                <option value="emerald" {{ if eq $c.ColorTag "emerald" }}selected{{ end }}>🟢 Emerald (Dev / Safe)</option>
+                <option value="blue" {{ if eq $c.ColorTag "blue" }}selected{{ end }}>🔵 Blue (Local / Docker)</option>
+                <option value="amber" {{ if eq $c.ColorTag "amber" }}selected{{ end }}>🟡 Amber (Staging / QA)</option>
+                <option value="rose" {{ if eq $c.ColorTag "rose" }}selected{{ end }}>🔴 Rose (Production)</option>
+                <option value="purple" {{ if eq $c.ColorTag "purple" }}selected{{ end }}>🟣 Purple (Analytics / NoSQL)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Network Type / DB Engine Selector -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Database Engine / Driver *</label>
+            <select id="conn-db-type-select" name="db_type" onchange="HeidiWorkspace.onDBTypeChange(this)"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-100 focus:border-emerald-500 focus:outline-none">
+              <option value="postgres" {{ if eq $c.DBType "postgres" }}selected{{ end }}>PostgreSQL (pgx/v5 Pure Go)</option>
+              <option value="mysql" {{ if eq $c.DBType "mysql" }}selected{{ end }}>MySQL (go-sql-driver/mysql)</option>
+              <option value="mariadb" {{ if eq $c.DBType "mariadb" }}selected{{ end }}>MariaDB (go-sql-driver/mysql)</option>
+              <option value="oracle" {{ if eq $c.DBType "oracle" }}selected{{ end }}>OracleDB (go-ora/v2 Pure Go — No Instant Client)</option>
+              <option value="sqlite" {{ if eq $c.DBType "sqlite" }}selected{{ end }}>SQLite 3 (modernc.org/sqlite Pure Go)</option>
+              <option value="mongodb" {{ if eq $c.DBType "mongodb" }}selected{{ end }}>MongoDB (Document / BSON Driver)</option>
+            </select>
+          </div>
+
+          <!-- SQLite File Path -->
+          <div data-db-field="sqlite" class="{{ if ne $c.DBType "sqlite" }}hidden{{ end }} space-y-1">
+            <label class="block text-xs font-medium text-slate-300">{{ t $.Lang "modal_conn.sqlite_file" }}</label>
+            <input type="text" name="file_path" value="{{ $c.FilePath }}" placeholder="/path/to/database.db"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-emerald-300 focus:border-emerald-500 focus:outline-none">
+            <p class="text-[11px] text-slate-400">Absolute or relative file path on the server filesystem (e.g. <code class="text-slate-300">./data/demo_store.db</code>).</p>
+          </div>
+
+          <!-- TCP Host & Port (For Postgres, MySQL, MariaDB, Oracle, MongoDB) -->
+          <div data-db-field="postgres,mysql,mariadb,oracle,mongodb" class="{{ if eq $c.DBType "sqlite" }}hidden{{ end }} grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.host_ip" }}</label>
+              <input type="text" name="host" value="{{ defaultStr $c.Host "127.0.0.1" }}" placeholder="127.0.0.1"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.port" }}</label>
+              <input id="conn-port-input" type="number" name="port" value="{{ $c.Port }}"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Credentials -->
+          <div data-db-field="postgres,mysql,mariadb,oracle,mongodb" class="{{ if eq $c.DBType "sqlite" }}hidden{{ end }} grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.user" }}</label>
+              <input type="text" name="username" value="{{ $c.Username }}" placeholder="postgres / root / system"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.password" }}</label>
+              <input type="password" name="password" placeholder="{{ if $c.EncryptedPassword }}(encrypted on server — leave blank to keep){{ else }}Database password{{ end }}"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Database Name / Schema / Oracle Mode -->
+          <div data-db-field="postgres,mysql,mariadb,oracle,mongodb" class="{{ if eq $c.DBType "sqlite" }}hidden{{ end }} grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.database_name" }}</label>
+              <input type="text" name="database_name" value="{{ $c.DatabaseName }}" placeholder="postgres / my_db / admin"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+            </div>
+
+            <!-- Oracle Specific: Service Name vs SID -->
+            <div data-db-field="oracle" class="{{ if ne $c.DBType "oracle" }}hidden{{ end }}">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Oracle Service Name / SID</label>
+              <div class="flex space-x-2">
+                <select name="oracle_connect_mode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-xs text-slate-100">
+                  <option value="service" {{ if eq $c.OracleConnectMode "service" }}selected{{ end }}>Service</option>
+                  <option value="sid" {{ if eq $c.OracleConnectMode "sid" }}selected{{ end }}>SID</option>
+                </select>
+                <input type="text" name="service_name" value="{{ $c.ServiceName }}" placeholder="FREEPDB1 / ORCL"
+                  class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:border-emerald-500 focus:outline-none">
+              </div>
+            </div>
+          </div>
+
+          <!-- MongoDB Connection URI Override -->
+          <div data-db-field="mongodb" class="{{ if ne $c.DBType "mongodb" }}hidden{{ end }} space-y-1">
+            <label class="block text-xs font-medium text-slate-300">{{ t $.Lang "modal_conn.mongo_uri" }}</label>
+            <input type="text" name="connection_uri" value="{{ $c.ConnectionURI }}" placeholder="mongodb://username:password@cluster.mongodb.net/dbname?retryWrites=true&w=majority"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-purple-300 focus:border-emerald-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- SUB-TAB 2: SSH Bastion Tunnel -->
+        <div data-subtab-panel="conn" data-subtab-id="ssh" class="hidden space-y-4 pt-1">
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <label class="flex items-center space-x-2 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input type="checkbox" name="ssh_enabled" {{ if $c.SSHConfig.Enabled }}checked{{ end }} class="rounded border-slate-600 text-emerald-500 focus:ring-0">
+              <span>{{ t $.Lang "modal_conn.ssh_enable" }}</span>
+            </label>
+            <p class="text-[11px] text-slate-400">
+              Tunnel all database network traffic securely through an intermediate Linux/SSH bastion server.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssh_host" }}</label>
+              <input type="text" name="ssh_host" value="{{ $c.SSHConfig.Host }}" placeholder="bastion.company.internal"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssh_port" }}</label>
+              <input type="number" name="ssh_port" value="{{ defaultInt $c.SSHConfig.Port 22 }}"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssh_user" }}</label>
+              <input type="text" name="ssh_user" value="{{ $c.SSHConfig.User }}" placeholder="ubuntu / ec2-user"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssh_password" }}</label>
+              <input type="password" name="ssh_password" placeholder="{{ if $c.SSHConfig.Password }}(encrypted — leave blank to keep){{ else }}Password if not using key{{ end }}"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssh_key_path" }}</label>
+            <textarea name="ssh_key" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100">{{ $c.SSHConfig.PrivateKey }}</textarea>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 3: SSL / TLS -->
+        <div data-subtab-panel="conn" data-subtab-id="ssl" class="hidden space-y-4 pt-1">
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div class="flex items-center space-x-6">
+              <label class="flex items-center space-x-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                <input type="checkbox" name="ssl_enabled" {{ if $c.SSLConfig.Enabled }}checked{{ end }} class="rounded border-slate-600 text-emerald-500 focus:ring-0">
+                <span>{{ t $.Lang "modal_conn.ssl_enable" }}</span>
+              </label>
+              <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" name="ssl_skip_verify" {{ if $c.SSLConfig.SkipVerify }}checked{{ end }} class="rounded border-slate-600 text-emerald-500 focus:ring-0">
+                <span>Skip Hostname Verification</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssl_mode" }}</label>
+            <select name="ssl_mode" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100">
+              <option value="require" {{ if eq $c.SSLConfig.Mode "require" }}selected{{ end }}>require (Mandatory encryption)</option>
+              <option value="verify-ca" {{ if eq $c.SSLConfig.Mode "verify-ca" }}selected{{ end }}>verify-ca (Verify CA certificate)</option>
+              <option value="verify-full" {{ if eq $c.SSLConfig.Mode "verify-full" }}selected{{ end }}>verify-full (Verify CA & Server Hostname)</option>
+              <option value="disable" {{ if eq $c.SSLConfig.Mode "disable" }}selected{{ end }}>disable (Plaintext connection)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">{{ t $.Lang "modal_conn.ssl_ca" }}</label>
+            <textarea name="ssl_ca_cert" rows="3" placeholder="-----BEGIN CERTIFICATE-----..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100">{{ $c.SSLConfig.CACert }}</textarea>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 4: Advanced & Read-Only Safety -->
+        <div data-subtab-panel="conn" data-subtab-id="advanced" class="hidden space-y-4 pt-1">
+          <div class="p-4 rounded-xl bg-amber-950/30 border border-amber-700/50 space-y-2">
+            <label class="flex items-center space-x-2 text-xs font-semibold text-amber-300 cursor-pointer">
+              <input type="checkbox" name="is_read_only" {{ if $c.IsReadOnly }}checked{{ end }} class="rounded border-amber-600 text-amber-500 focus:ring-0">
+              <span>{{ t $.Lang "modal_conn.read_only_mode" }}</span>
+            </label>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              When enabled, HeidiWeb blocks all mutating operations (<code class="text-amber-200">INSERT</code>, <code class="text-amber-200">UPDATE</code>, <code class="text-amber-200">DELETE</code>, <code class="text-amber-200">ALTER</code>, <code class="text-amber-200">DROP</code>, <code class="text-amber-200">TRUNCATE</code>) at the backend service & middleware layer.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Always-Visible Pinned Modal Footer (Mobile-first stacked/wrap) -->
+      <div class="px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-900 border-t border-slate-800 flex flex-col-reverse sm:flex-row gap-2.5 sm:items-center sm:justify-between shrink-0 z-20">
+        <div class="flex items-center justify-between sm:justify-start space-x-2">
+          <button type="button"
+            hx-post="/sessions/test"
+            hx-include="#session-config-form"
+            hx-target="#toast-container"
+            class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center space-x-1.5 transition-colors">
+            <span>🔌</span>
+            <span>{{ t $.Lang "modal_conn.test_connection" }}</span>
+          </button>
+
+          {{ if $c.ID }}
+          <button type="button"
+            hx-delete="/sessions/{{ $c.ID }}"
+            hx-confirm="Delete saved session '{{ $c.Name }}'?"
+            class="px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 text-xs font-medium transition-colors">
+            {{ t $.Lang "common.delete" }}
+          </button>
+          {{ end }}
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <button type="button"
+            onclick="document.getElementById('modal-container').innerHTML = '';"
+            class="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-medium transition-colors">
+            {{ t $.Lang "common.cancel" }}
+          </button>
+          <button type="submit" name="action" value="save"
+            class="hidden xs:inline-flex px-3.5 sm:px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-xs font-semibold transition-colors">
+            {{ t $.Lang "modal_conn.save_session" }}
+          </button>
+          <button type="submit" name="action" value="save_and_connect"
+            class="flex-1 sm:flex-none justify-center px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-950 flex items-center space-x-1.5 transition-colors">
+            <span>{{ t $.Lang "modal_conn.save_and_connect" }}</span>
+          </button>
+        </div>
+      </div>
+
+    </form>
+  </div>
+</div>
+{{ end }}
