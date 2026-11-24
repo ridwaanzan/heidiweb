@@ -298,6 +298,10 @@ echo "🧹 Cleaning up dangling/old images..."
 "$ENGINE" image prune -f
 
 echo ""
+echo "Restarting traefik service"
+"$ENGINE" restart traefik
+
+echo ""
 echo "=========================================="
 echo "🎉 Status Container Terkini ($ENGINE):"
 echo "=========================================="
